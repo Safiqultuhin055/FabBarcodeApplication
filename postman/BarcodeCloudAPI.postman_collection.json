@@ -1,0 +1,147 @@
+{
+  "info": {
+    "name": "Barcode Cloud API",
+    "_postman_id": "b1a2c3d4-0001-4a2b-9c3d-barcodecloud01",
+    "description": "Enterprise Barcode Cloud API (Django). Set {{baseUrl}}, run Auth > Login to populate {{access}}, or set {{apikey}} for X-API-Key auth.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {"key": "baseUrl", "value": "http://127.0.0.1:8000"},
+    {"key": "access", "value": ""},
+    {"key": "refresh", "value": ""},
+    {"key": "apikey", "value": ""}
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [{"key": "token", "value": "{{access}}", "type": "string"}]
+  },
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {"exec": [
+                "var j = pm.response.json();",
+                "if (j.access) { pm.collectionVariables.set('access', j.access); }",
+                "if (j.refresh) { pm.collectionVariables.set('refresh', j.refresh); }",
+                "pm.test('login ok', function(){ pm.expect(pm.response.code).to.eql(200); });"
+              ]}
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {"type": "noauth"},
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"Admin@12345\"\n}"},
+            "url": {"raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "auth", "login"]}
+          }
+        },
+        {
+          "name": "Refresh",
+          "request": {
+            "method": "POST",
+            "auth": {"type": "noauth"},
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"refresh\": \"{{refresh}}\"\n}"},
+            "url": {"raw": "{{baseUrl}}/api/auth/refresh", "host": ["{{baseUrl}}"], "path": ["api", "auth", "refresh"]}
+          }
+        },
+        {
+          "name": "Me",
+          "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/auth/me", "host": ["{{baseUrl}}"], "path": ["api", "auth", "me"]}}
+        },
+        {
+          "name": "Change Password",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"current_password\": \"Admin@12345\",\n  \"new_password\": \"NewPass@123\"\n}"},
+            "url": {"raw": "{{baseUrl}}/api/auth/change-password", "host": ["{{baseUrl}}"], "path": ["api", "auth", "change-password"]}
+          }
+        }
+      ]
+    },
+    {
+      "name": "Barcode",
+      "item": [
+        {
+          "name": "Generate (GET)",
+          "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/barcode?code=0102202600001&type=Code128", "host": ["{{baseUrl}}"], "path": ["api", "barcode"], "query": [{"key": "code", "value": "0102202600001"}, {"key": "type", "value": "Code128"}]}}
+        },
+        {
+          "name": "Generate (POST)",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"code\": \"https://dbl-digital.com\",\n  \"type\": \"QRCode\",\n  \"scale\": 4,\n  \"fg_color\": \"000000\",\n  \"bg_color\": \"FFFFFF\",\n  \"show_text\": false\n}"},
+            "url": {"raw": "{{baseUrl}}/api/barcode", "host": ["{{baseUrl}}"], "path": ["api", "barcode"]}
+          }
+        },
+        {
+          "name": "Generate via API Key (header)",
+          "request": {
+            "method": "GET",
+            "auth": {"type": "noauth"},
+            "header": [{"key": "X-API-Key", "value": "{{apikey}}"}],
+            "url": {"raw": "{{baseUrl}}/api/barcode?code=ABC123&type=Code39", "host": ["{{baseUrl}}"], "path": ["api", "barcode"], "query": [{"key": "code", "value": "ABC123"}, {"key": "type", "value": "Code39"}]}
+          }
+        },
+        {
+          "name": "Supported Types",
+          "request": {"method": "GET", "auth": {"type": "noauth"}, "url": {"raw": "{{baseUrl}}/api/barcode/types", "host": ["{{baseUrl}}"], "path": ["api", "barcode", "types"]}}
+        },
+        {
+          "name": "Download PNG",
+          "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/barcode/download?code=0102202600001&type=Code128&image_type=png", "host": ["{{baseUrl}}"], "path": ["api", "barcode", "download"], "query": [{"key": "code", "value": "0102202600001"}, {"key": "type", "value": "Code128"}, {"key": "image_type", "value": "png"}]}}
+        },
+        {
+          "name": "History",
+          "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/barcode/history/", "host": ["{{baseUrl}}"], "path": ["api", "barcode", "history", ""]}}
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "item": [
+        {"name": "List Users", "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/users/", "host": ["{{baseUrl}}"], "path": ["api", "users", ""]}}},
+        {"name": "Create User", "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\n  \"username\": \"newdev\",\n  \"password\": \"Passw0rd!\",\n  \"email\": \"newdev@dbl-digital.com\",\n  \"role\": \"developer\"\n}"}, "url": {"raw": "{{baseUrl}}/api/users/", "host": ["{{baseUrl}}"], "path": ["api", "users", ""]}}}
+      ]
+    },
+    {
+      "name": "API Keys",
+      "item": [
+        {"name": "List Keys", "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/apikeys/", "host": ["{{baseUrl}}"], "path": ["api", "apikeys", ""]}}},
+        {"name": "Create Key", "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\n  \"name\": \"My App Key\",\n  \"rate_limit_per_min\": 1000\n}"}, "url": {"raw": "{{baseUrl}}/api/apikeys/", "host": ["{{baseUrl}}"], "path": ["api", "apikeys", ""]}}},
+        {"name": "Revoke Key", "request": {"method": "POST", "url": {"raw": "{{baseUrl}}/api/apikeys/1/revoke/", "host": ["{{baseUrl}}"], "path": ["api", "apikeys", "1", "revoke", ""]}}}
+      ]
+    },
+    {
+      "name": "Analytics",
+      "item": [
+        {"name": "Summary", "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/analytics/summary", "host": ["{{baseUrl}}"], "path": ["api", "analytics", "summary"]}}},
+        {"name": "Breakdown", "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/analytics/breakdown", "host": ["{{baseUrl}}"], "path": ["api", "analytics", "breakdown"]}}},
+        {"name": "Timeseries", "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/analytics/timeseries?period=daily", "host": ["{{baseUrl}}"], "path": ["api", "analytics", "timeseries"], "query": [{"key": "period", "value": "daily"}]}}}
+      ]
+    },
+    {
+      "name": "Logs",
+      "item": [
+        {"name": "Requests", "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/logs/requests/", "host": ["{{baseUrl}}"], "path": ["api", "logs", "requests", ""]}}},
+        {"name": "Errors", "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/logs/errors/", "host": ["{{baseUrl}}"], "path": ["api", "logs", "errors", ""]}}},
+        {"name": "Activity", "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/logs/activity/", "host": ["{{baseUrl}}"], "path": ["api", "logs", "activity", ""]}}}
+      ]
+    },
+    {
+      "name": "Health",
+      "item": [
+        {"name": "API Health", "request": {"method": "GET", "auth": {"type": "noauth"}, "url": {"raw": "{{baseUrl}}/api/health", "host": ["{{baseUrl}}"], "path": ["api", "health"]}}},
+        {"name": "SQL Health", "request": {"method": "GET", "auth": {"type": "noauth"}, "url": {"raw": "{{baseUrl}}/api/health/sql", "host": ["{{baseUrl}}"], "path": ["api", "health", "sql"]}}},
+        {"name": "TEC-IT Health", "request": {"method": "GET", "auth": {"type": "noauth"}, "url": {"raw": "{{baseUrl}}/api/health/tecit", "host": ["{{baseUrl}}"], "path": ["api", "health", "tecit"]}}}
+      ]
+    }
+  ]
+}

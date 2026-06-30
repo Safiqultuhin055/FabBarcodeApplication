@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Django
+db.sqlite3
+db.sqlite3-journal
+/staticfiles/
+/media/
+logs/
+*.log
+
+# Env / secrets
+.env
+
+# Tests / tooling
+.pytest_cache/
+.coverage
+htmlcov/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Original source mockup (duplicated as docs/assets/preview.png)
+ChatGPT Image*.png
+openapi.yaml

@@ -1,0 +1,88 @@
+{% extends "partials/base.html" %}
+{% block page_title %}API Keys{% endblock %}
+{% block heading %}API Keys{% endblock %}
+{% block crumb %}API Keys{% endblock %}
+
+{% block content %}
+<div class="card-glass">
+  <div class="d-flex align-items-center mb-3">
+    <div class="section-title me-auto">Your API Keys</div>
+    <button class="btn btn-primary btn-sm" id="addBtn"><i class="bi bi-plus-lg"></i> Create Key</button>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead><tr><th>Name</th><th>Key</th><th>Owner</th><th>Requests</th><th>Status</th><th>Created</th><th></th></tr></thead>
+      <tbody id="rows"><tr><td colspan="7" class="text-center py-4"><span class="spinner"></span></td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="modal fade" id="createModal" tabindex="-1"><div class="modal-dialog"><div class="modal-content card-glass">
+  <div class="modal-header border-0"><h5 class="modal-title">Create API Key</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body">
+    <div id="createForm">
+      <div class="mb-2"><label class="form-label">Name</label><input class="form-control" id="k_name" placeholder="My App Key"></div>
+      <div class="mb-2"><label class="form-label">Rate limit (per minute)</label><input type="number" class="form-control" id="k_rate" value="1000"></div>
+    </div>
+    <div id="revealBox" class="d-none">
+      <div class="alert alert-warning small mb-2"><i class="bi bi-exclamation-triangle me-1"></i> Copy this key now — it will not be shown again.</div>
+      <div class="input-group input-group-sm"><input class="form-control" id="rawKey" readonly><button class="btn btn-soft" id="copyRaw"><i class="bi bi-clipboard"></i></button></div>
+    </div>
+  </div>
+  <div class="modal-footer border-0">
+    <button class="btn btn-soft" data-bs-dismiss="modal" id="closeBtn">Cancel</button>
+    <button class="btn btn-primary" id="createBtn">Create</button>
+  </div>
+</div></div></div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let modal;
+async function load() {
+  try {
+    const d = await API.get("/api/apikeys/");
+    const rows = d.results || d;
+    document.getElementById("rows").innerHTML = rows.length ? rows.map(k => `
+      <tr>
+        <td class="fw-semibold">${UI.escapeHtml(k.name)}</td>
+        <td><code>${k.masked}</code></td>
+        <td>${UI.escapeHtml(k.owner_username)}</td>
+        <td>${UI.fmtNum(k.request_count)}</td>
+        <td>${k.is_active?'<span class="health-pill h-ok">active</span>':'<span class="health-pill h-bad">revoked</span>'}</td>
+        <td class="muted small">${UI.fmtDate(k.created_at)}</td>
+        <td class="text-end">
+          ${k.is_active?`<button class="btn btn-soft btn-sm text-warning" onclick="revoke(${k.id})"><i class="bi bi-slash-circle"></i></button>`:""}
+          <button class="btn btn-soft btn-sm text-danger" onclick="del(${k.id})"><i class="bi bi-trash"></i></button>
+        </td>
+      </tr>`).join("") : `<tr><td colspan="7" class="text-center py-4 muted">No API keys yet</td></tr>`;
+  } catch(e){ UI.toast(e.message,"error"); }
+}
+
+document.getElementById("addBtn").addEventListener("click", () => {
+  if(!modal) modal = new bootstrap.Modal(document.getElementById("createModal"));
+  document.getElementById("createForm").classList.remove("d-none");
+  document.getElementById("revealBox").classList.add("d-none");
+  document.getElementById("createBtn").classList.remove("d-none");
+  document.getElementById("k_name").value=""; document.getElementById("k_rate").value=1000;
+  modal.show();
+});
+
+document.getElementById("createBtn").addEventListener("click", async () => {
+  try {
+    const d = await API.post("/api/apikeys/", { name: document.getElementById("k_name").value || "API Key", rate_limit_per_min: +document.getElementById("k_rate").value });
+    document.getElementById("rawKey").value = d.apikey.key;
+    document.getElementById("createForm").classList.add("d-none");
+    document.getElementById("revealBox").classList.remove("d-none");
+    document.getElementById("createBtn").classList.add("d-none");
+    UI.toast("API key created","success"); load();
+  } catch(e){ UI.toast(e.message,"error"); }
+});
+document.getElementById("copyRaw").addEventListener("click", () => UI.copy(document.getElementById("rawKey").value,"Key copied"));
+
+window.revoke = async function(id){ if(!confirm("Revoke this key?"))return; try{ await API.post("/api/apikeys/"+id+"/revoke/"); UI.toast("Revoked","success"); load(); }catch(e){UI.toast(e.message,"error");} };
+window.del = async function(id){ if(!confirm("Delete this key permanently?"))return; try{ await API.del("/api/apikeys/"+id+"/"); UI.toast("Deleted","success"); load(); }catch(e){UI.toast(e.message,"error");} };
+
+load();
+</script>
+{% endblock %}

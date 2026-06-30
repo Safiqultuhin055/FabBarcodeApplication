@@ -1,0 +1,41 @@
+{% extends "partials/base.html" %}
+{% block page_title %}Error Logs{% endblock %}
+{% block heading %}Error Logs{% endblock %}
+{% block crumb %}Errors{% endblock %}
+
+{% block content %}
+<div class="card-glass">
+  <div class="d-flex align-items-center mb-3">
+    <div class="section-title me-auto">Failed Requests (status ≥ 400)</div>
+    <button class="btn btn-soft btn-sm" id="reload"><i class="bi bi-arrow-clockwise"></i></button>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead><tr><th>Method</th><th>Path</th><th>Status</th><th>User</th><th>IP</th><th>When</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="6" class="text-center py-4"><span class="spinner"></span></td></tr></tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+async function load(){
+  try {
+    const d = await API.get("/api/logs/errors/");
+    const rows = d.results || d;
+    document.getElementById("rows").innerHTML = rows.length ? rows.map(r=>`
+      <tr>
+        <td><span class="badge text-bg-secondary">${r.method}</span></td>
+        <td class="small">${UI.escapeHtml(r.path)}</td>
+        <td><span class="health-pill ${UI.statusClass(r.status_code)}">${r.status_code}</span></td>
+        <td>${UI.escapeHtml(r.user_username||"—")}</td>
+        <td class="muted small">${r.client_ip||"—"}</td>
+        <td class="muted small">${UI.timeAgo(r.created_at)}</td>
+      </tr>`).join("") : `<tr><td colspan="6" class="text-center py-4 muted">No errors 🎉</td></tr>`;
+  } catch(e){ UI.toast(e.message,"error"); }
+}
+document.getElementById("reload").addEventListener("click",load);
+load();
+</script>
+{% endblock %}

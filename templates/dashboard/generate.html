@@ -1,0 +1,157 @@
+{% extends "partials/base.html" %}
+{% block page_title %}Generate Barcode{% endblock %}
+{% block heading %}Generate Barcode{% endblock %}
+{% block crumb %}Generate{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="card-glass">
+      <div class="section-title mb-3"><i class="bi bi-sliders me-1"></i> Options</div>
+      <form id="genForm">
+        <div class="mb-3">
+          <label class="form-label">Barcode Number / Data</label>
+          <input class="form-control" id="f_code" value="0102202600001" required>
+        </div>
+        <div class="row g-2">
+          <div class="col-7 mb-2">
+            <label class="form-label">Barcode Type</label>
+            <select class="form-select" id="f_type">
+              {% for t in SUPPORTED_TYPES %}
+                <option value="{{ t.key }}" {% if t.key == 'Code128' %}selected{% endif %}>{{ t.label }} ({{ t.category }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-5 mb-2">
+            <label class="form-label">Image Type</label>
+            <select class="form-select" id="f_image_type">
+              <option value="png">PNG</option><option value="svg">SVG</option>
+              <option value="gif">GIF</option><option value="jpg">JPG</option>
+            </select>
+          </div>
+        </div>
+        <div class="row g-2">
+          <div class="col-4 mb-2"><label class="form-label">Width</label><input type="number" class="form-control" id="f_width" value="300"></div>
+          <div class="col-4 mb-2"><label class="form-label">Height</label><input type="number" class="form-control" id="f_height" value="100"></div>
+          <div class="col-4 mb-2"><label class="form-label">Scale</label><input type="number" class="form-control" id="f_scale" value="2" min="1" max="12"></div>
+        </div>
+        <div class="row g-2">
+          <div class="col-4 mb-2">
+            <label class="form-label">Rotation</label>
+            <select class="form-select" id="f_rotation"><option>0</option><option>90</option><option>180</option><option>270</option></select>
+          </div>
+          <div class="col-4 mb-2"><label class="form-label">Margin</label><input type="number" class="form-control" id="f_margin" value="0"></div>
+          <div class="col-4 mb-2"><label class="form-label">Font Size</label><input type="number" class="form-control" id="f_font" value="10"></div>
+        </div>
+        <div class="row g-2 align-items-end">
+          <div class="col-4 mb-2"><label class="form-label">Foreground</label><input type="color" class="form-control form-control-color w-100" id="f_fg" value="#000000"></div>
+          <div class="col-4 mb-2"><label class="form-label">Background</label><input type="color" class="form-control form-control-color w-100" id="f_bg" value="#ffffff"></div>
+          <div class="col-4 mb-2">
+            <div class="form-check form-switch mt-2"><input class="form-check-input" type="checkbox" id="f_showtext" checked><label class="form-check-label small" for="f_showtext">Show Text</label></div>
+          </div>
+        </div>
+        <button class="btn btn-primary w-100 mt-2" type="submit"><i class="bi bi-play-fill"></i> Generate Barcode</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="card-glass mb-3">
+      <div class="section-title mb-3"><i class="bi bi-eye me-1"></i> Preview</div>
+      <div class="preview-box" id="preview"><span class="muted">Barcode preview will appear here</span></div>
+      <div class="d-flex flex-wrap gap-2 mt-3">
+        <button class="btn btn-soft btn-sm" id="btnPng"><i class="bi bi-download"></i> Download PNG</button>
+        <button class="btn btn-soft btn-sm" id="btnSvg"><i class="bi bi-download"></i> Download SVG</button>
+        <button class="btn btn-soft btn-sm" id="btnCopyImg"><i class="bi bi-clipboard"></i> Copy Image URL</button>
+        <button class="btn btn-soft btn-sm" id="btnCopyApi"><i class="bi bi-clipboard-data"></i> Copy API URL</button>
+      </div>
+    </div>
+    <div class="card-glass">
+      <div class="section-title mb-2">Result</div>
+      <label class="form-label">Image URL</label>
+      <div class="input-group input-group-sm mb-2">
+        <input class="form-control" id="imgUrl" readonly>
+        <button class="btn btn-soft" id="copyImg2"><i class="bi bi-clipboard"></i></button>
+      </div>
+      <label class="form-label">API URL</label>
+      <div class="input-group input-group-sm">
+        <input class="form-control" id="apiUrl" readonly>
+        <button class="btn btn-soft" id="copyApi2"><i class="bi bi-clipboard"></i></button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let lastImage = "", lastApi = "";
+
+function payload() {
+  return {
+    code: document.getElementById("f_code").value,
+    type: document.getElementById("f_type").value,
+    width: +document.getElementById("f_width").value,
+    height: +document.getElementById("f_height").value,
+    scale: +document.getElementById("f_scale").value,
+    rotation: +document.getElementById("f_rotation").value,
+    margin: +document.getElementById("f_margin").value,
+    font_size: +document.getElementById("f_font").value,
+    fg_color: document.getElementById("f_fg").value.replace("#",""),
+    bg_color: document.getElementById("f_bg").value.replace("#",""),
+    show_text: document.getElementById("f_showtext").checked,
+    image_type: document.getElementById("f_image_type").value,
+  };
+}
+
+function apiUrlFor(p) {
+  const q = new URLSearchParams({ code: p.code, type: p.type, scale: p.scale, rotation: p.rotation,
+    fg_color: p.fg_color, bg_color: p.bg_color, show_text: p.show_text, image_type: p.image_type });
+  return location.origin + "/api/barcode?" + q.toString();
+}
+
+async function generate(e) {
+  if (e) e.preventDefault();
+  const p = payload();
+  UI.loading(true);
+  try {
+    const data = await API.post("/api/barcode", p);
+    lastImage = data.image; lastApi = apiUrlFor(p);
+    document.getElementById("preview").innerHTML = `<img src="${data.image}" alt="barcode" style="max-width:100%">`;
+    document.getElementById("imgUrl").value = data.image;
+    document.getElementById("apiUrl").value = lastApi;
+    UI.toast("Barcode generated", "success");
+  } catch (err) { UI.toast(err.message, "error"); }
+  finally { UI.loading(false); }
+}
+
+async function download(kind) {
+  const p = payload(); p.image_type = kind;
+  const q = new URLSearchParams({ code: p.code, type: p.type, scale: p.scale, rotation: p.rotation,
+    margin: p.margin, fg_color: p.fg_color, bg_color: p.bg_color, font_size: p.font_size,
+    show_text: p.show_text, image_type: kind, width: p.width, height: p.height });
+  UI.loading(true);
+  try {
+    const res = await API.raw("/api/barcode/download?" + q.toString());
+    if (!res.ok) throw new Error("Download failed (" + res.status + ")");
+    const blob = await res.blob();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${p.type}_${p.code}.${kind}`.replace(/[^\w.\-]/g,"_");
+    a.click(); URL.revokeObjectURL(a.href);
+    UI.toast(kind.toUpperCase() + " downloaded", "success");
+  } catch (err) { UI.toast(err.message, "error"); }
+  finally { UI.loading(false); }
+}
+
+document.getElementById("genForm").addEventListener("submit", generate);
+document.getElementById("btnPng").addEventListener("click", () => download("png"));
+document.getElementById("btnSvg").addEventListener("click", () => download("svg"));
+document.getElementById("btnCopyImg").addEventListener("click", () => lastImage ? UI.copy(lastImage,"Image URL copied") : UI.toast("Generate first","error"));
+document.getElementById("btnCopyApi").addEventListener("click", () => lastApi ? UI.copy(lastApi,"API URL copied") : UI.toast("Generate first","error"));
+document.getElementById("copyImg2").addEventListener("click", () => UI.copy(document.getElementById("imgUrl").value,"Image URL copied"));
+document.getElementById("copyApi2").addEventListener("click", () => UI.copy(document.getElementById("apiUrl").value,"API URL copied"));
+
+generate();
+</script>
+{% endblock %}

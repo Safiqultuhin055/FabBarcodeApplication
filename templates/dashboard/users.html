@@ -1,0 +1,105 @@
+{% extends "partials/base.html" %}
+{% block page_title %}Users{% endblock %}
+{% block heading %}Users{% endblock %}
+{% block crumb %}User Management{% endblock %}
+
+{% block content %}
+<div class="card-glass">
+  <div class="d-flex align-items-center mb-3">
+    <div class="section-title me-auto">All Users</div>
+    <button class="btn btn-primary btn-sm" id="addBtn"><i class="bi bi-plus-lg"></i> New User</button>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead><tr><th>User</th><th>Email</th><th>Role</th><th>Status</th><th>Joined</th><th></th></tr></thead>
+      <tbody id="rows"><tr><td colspan="6" class="text-center py-4"><span class="spinner"></span></td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Modal -->
+<div class="modal fade" id="userModal" tabindex="-1"><div class="modal-dialog"><div class="modal-content card-glass">
+  <div class="modal-header border-0"><h5 class="modal-title" id="umTitle">New User</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body">
+    <input type="hidden" id="u_id">
+    <div class="mb-2"><label class="form-label">Username</label><input class="form-control" id="u_username"></div>
+    <div class="mb-2"><label class="form-label">Email</label><input class="form-control" id="u_email"></div>
+    <div class="mb-2"><label class="form-label">Full name</label><input class="form-control" id="u_full"></div>
+    <div class="row g-2">
+      <div class="col-6"><label class="form-label">Role</label>
+        <select class="form-select" id="u_role"><option value="admin">Administrator</option><option value="developer">Developer</option><option value="viewer" selected>Viewer</option></select>
+      </div>
+      <div class="col-6"><label class="form-label">Password <span class="muted">(blank = keep)</span></label><input type="password" class="form-control" id="u_pass"></div>
+    </div>
+    <div class="form-check form-switch mt-2"><input class="form-check-input" type="checkbox" id="u_active" checked><label class="form-check-label" for="u_active">Active</label></div>
+  </div>
+  <div class="modal-footer border-0"><button class="btn btn-soft" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary" id="saveUser">Save</button></div>
+</div></div></div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let modal;
+async function load() {
+  try {
+    const d = await API.get("/api/users/");
+    const rows = d.results || d;
+    document.getElementById("rows").innerHTML = rows.map(u => `
+      <tr>
+        <td class="d-flex align-items-center gap-2"><span class="avatar" style="background:${u.avatar_color||'#2563eb'}">${u.initials}</span><div><div class="fw-semibold">${UI.escapeHtml(u.display_name)}</div><div class="muted small">@${UI.escapeHtml(u.username)}</div></div></td>
+        <td>${UI.escapeHtml(u.email||"—")}</td>
+        <td>${UI.roleBadge(u.role)}</td>
+        <td>${u.is_active?'<span class="health-pill h-ok">active</span>':'<span class="health-pill h-bad">disabled</span>'}</td>
+        <td class="muted small">${UI.fmtDate(u.date_joined)}</td>
+        <td class="text-end">
+          <button class="btn btn-soft btn-sm" onclick='editUser(${JSON.stringify(u)})'><i class="bi bi-pencil"></i></button>
+          <button class="btn btn-soft btn-sm text-danger" onclick="delUser(${u.id},'${UI.escapeHtml(u.username)}')"><i class="bi bi-trash"></i></button>
+        </td>
+      </tr>`).join("");
+  } catch(e){ UI.toast(e.message,"error"); }
+}
+
+function openModal(){ if(!modal) modal = new bootstrap.Modal(document.getElementById("userModal")); modal.show(); }
+function resetForm(){ ["u_id","u_username","u_email","u_full","u_pass"].forEach(i=>document.getElementById(i).value=""); document.getElementById("u_role").value="viewer"; document.getElementById("u_active").checked=true; }
+
+document.getElementById("addBtn").addEventListener("click", () => { resetForm(); document.getElementById("umTitle").textContent="New User"; document.getElementById("u_username").disabled=false; openModal(); });
+
+window.editUser = function(u){
+  document.getElementById("u_id").value=u.id;
+  document.getElementById("u_username").value=u.username; document.getElementById("u_username").disabled=true;
+  document.getElementById("u_email").value=u.email||""; document.getElementById("u_full").value=u.full_name||"";
+  document.getElementById("u_role").value=u.role; document.getElementById("u_active").checked=u.is_active;
+  document.getElementById("u_pass").value="";
+  document.getElementById("umTitle").textContent="Edit User"; openModal();
+};
+
+window.delUser = async function(id, name){
+  if(!confirm("Delete user '"+name+"'?")) return;
+  try { await API.del("/api/users/"+id+"/"); UI.toast("User deleted","success"); load(); }
+  catch(e){ UI.toast(e.message,"error"); }
+};
+
+document.getElementById("saveUser").addEventListener("click", async () => {
+  const id = document.getElementById("u_id").value;
+  const body = {
+    email: document.getElementById("u_email").value,
+    full_name: document.getElementById("u_full").value,
+    role: document.getElementById("u_role").value,
+    is_active: document.getElementById("u_active").checked,
+  };
+  const pass = document.getElementById("u_pass").value;
+  if (pass) body.password = pass;
+  try {
+    if (id) { await API.patch("/api/users/"+id+"/", body); }
+    else {
+      body.username = document.getElementById("u_username").value;
+      if (!body.password) return UI.toast("Password required for new user","error");
+      await API.post("/api/users/", body);
+    }
+    UI.toast("Saved","success"); modal.hide(); load();
+  } catch(e){ UI.toast(e.message,"error"); }
+});
+
+load();
+</script>
+{% endblock %}

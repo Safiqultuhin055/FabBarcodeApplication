@@ -1,0 +1,65 @@
+{% extends "partials/base.html" %}
+{% block page_title %}Profile{% endblock %}
+{% block heading %}Profile{% endblock %}
+{% block crumb %}Profile{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-4">
+    <div class="card-glass text-center">
+      <span class="avatar mx-auto mb-3" style="width:80px;height:80px;font-size:1.6rem;background:{{ user.avatar_color }}">{{ user.initials }}</span>
+      <h5 class="mb-0">{{ user.display_name }}</h5>
+      <div class="muted">@{{ user.username }}</div>
+      <div class="mt-2">{{ user.get_role_display }}</div>
+    </div>
+  </div>
+  <div class="col-lg-8">
+    <div class="card-glass mb-3">
+      <div class="section-title mb-3">Edit Profile</div>
+      <div class="row g-2">
+        <div class="col-6"><label class="form-label">Full name</label><input class="form-control" id="p_full" value="{{ user.full_name }}"></div>
+        <div class="col-6"><label class="form-label">Email</label><input class="form-control" id="p_email" value="{{ user.email }}"></div>
+        <div class="col-6"><label class="form-label">Company</label><input class="form-control" id="p_company" value="{{ user.company }}"></div>
+        <div class="col-6"><label class="form-label">Phone</label><input class="form-control" id="p_phone" value="{{ user.phone }}"></div>
+        <div class="col-6"><label class="form-label">Avatar color</label><input type="color" class="form-control form-control-color" id="p_color" value="{{ user.avatar_color }}"></div>
+      </div>
+      <button class="btn btn-primary btn-sm mt-3" id="saveProfile"><i class="bi bi-save"></i> Save Profile</button>
+    </div>
+    <div class="card-glass">
+      <div class="section-title mb-3">Change Password</div>
+      <div class="row g-2">
+        <div class="col-6"><label class="form-label">Current password</label><input type="password" class="form-control" id="cur_pass"></div>
+        <div class="col-6"><label class="form-label">New password</label><input type="password" class="form-control" id="new_pass"></div>
+      </div>
+      <button class="btn btn-soft btn-sm mt-3" id="changePass"><i class="bi bi-key"></i> Update Password</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.getElementById("saveProfile").addEventListener("click", async () => {
+  try {
+    await API.patch("/api/auth/me", {
+      full_name: document.getElementById("p_full").value,
+      email: document.getElementById("p_email").value,
+      company: document.getElementById("p_company").value,
+      phone: document.getElementById("p_phone").value,
+      avatar_color: document.getElementById("p_color").value,
+    });
+    UI.toast("Profile saved","success"); setTimeout(()=>location.reload(), 700);
+  } catch(e){ UI.toast(e.message,"error"); }
+});
+document.getElementById("changePass").addEventListener("click", async () => {
+  try {
+    await API.post("/api/auth/change-password", {
+      current_password: document.getElementById("cur_pass").value,
+      new_password: document.getElementById("new_pass").value,
+    });
+    UI.toast("Password updated","success");
+    document.getElementById("cur_pass").value=""; document.getElementById("new_pass").value="";
+  } catch(e){ UI.toast(e.message,"error"); }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,52 @@
+{% extends "partials/base.html" %}
+{% block page_title %}Settings{% endblock %}
+{% block heading %}Settings{% endblock %}
+{% block crumb %}Settings{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card-glass">
+      <div class="section-title mb-3">Appearance</div>
+      <div class="d-flex justify-content-between align-items-center">
+        <div><div class="fw-semibold">Theme</div><div class="muted small">Switch between light and dark mode</div></div>
+        <button class="btn btn-soft" onclick="document.getElementById('themeToggle').click()"><i class="bi bi-circle-half"></i> Toggle</button>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card-glass">
+      <div class="section-title mb-3">Provider</div>
+      <div class="d-flex justify-content-between"><span class="muted">Barcode Provider</span><strong>TEC-IT</strong></div>
+      <div class="d-flex justify-content-between mt-2"><span class="muted">Endpoint</span><code class="small">barcode.tec-it.com</code></div>
+      <div class="d-flex justify-content-between mt-2"><span class="muted">Status</span><span id="tecit" class="health-pill h-warn">checking…</span></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card-glass">
+      <div class="section-title mb-3">Supported Types ({{ SUPPORTED_TYPES|length }})</div>
+      <div class="d-flex flex-wrap gap-2">
+        {% for t in SUPPORTED_TYPES %}<span class="badge badge-type">{{ t.label }}</span>{% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card-glass">
+      <div class="section-title mb-3">About</div>
+      <div class="d-flex justify-content-between"><span class="muted">Application</span><strong>{{ BRAND_NAME }}</strong></div>
+      <div class="d-flex justify-content-between mt-2"><span class="muted">Version</span><strong>{{ APP_VERSION }}</strong></div>
+      <div class="d-flex justify-content-between mt-2"><span class="muted">Framework</span><strong>Django + DRF</strong></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+fetch("/api/health/tecit").then(r=>r.json()).then(d=>{
+  const el=document.getElementById("tecit");
+  const ok=d.status==="healthy"; el.className="health-pill "+(ok?"h-ok":d.status==="degraded"?"h-warn":"h-bad");
+  el.textContent=d.status+(d.latency_ms?` · ${d.latency_ms}ms`:"");
+}).catch(()=>{document.getElementById("tecit").textContent="offline";});
+</script>
+{% endblock %}

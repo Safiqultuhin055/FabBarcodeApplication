@@ -1,0 +1,18 @@
+{% extends "partials/base.html" %}
+{% block page_title %}Swagger Docs{% endblock %}
+{% block heading %}API Documentation{% endblock %}
+{% block crumb %}Swagger{% endblock %}
+
+{% block content %}
+<div class="card-glass mb-3">
+  <div class="d-flex flex-wrap gap-2 align-items-center">
+    <div class="section-title me-auto">Interactive API Reference</div>
+    <a class="btn btn-soft btn-sm" href="/api/docs/" target="_blank"><i class="bi bi-box-arrow-up-right"></i> Swagger UI</a>
+    <a class="btn btn-soft btn-sm" href="/api/redoc/" target="_blank"><i class="bi bi-book"></i> ReDoc</a>
+    <a class="btn btn-soft btn-sm" href="/api/schema/" target="_blank"><i class="bi bi-filetype-yml"></i> OpenAPI Schema</a>
+  </div>
+</div>
+<div class="card-glass p-0" style="overflow:hidden">
+  <iframe src="/api/docs/" style="width:100%;height:75vh;border:0;background:#fff"></iframe>
+</div>
+{% endblock %}

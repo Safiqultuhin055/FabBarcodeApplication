@@ -1,0 +1,133 @@
+{% extends "partials/base.html" %}
+{% block page_title %}API Playground{% endblock %}
+{% block heading %}API Playground{% endblock %}
+{% block crumb %}Developer Portal{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card-glass">
+      <div class="section-title mb-3"><i class="bi bi-terminal me-1"></i> Live API Tester</div>
+      <div class="row g-2">
+        <div class="col-8"><label class="form-label">Data</label><input class="form-control" id="t_code" value="0102202600001"></div>
+        <div class="col-4"><label class="form-label">Type</label>
+          <select class="form-select" id="t_type">{% for t in SUPPORTED_TYPES %}<option>{{ t.key }}</option>{% endfor %}</select>
+        </div>
+      </div>
+      <div class="d-flex gap-2 mt-3">
+        <button class="btn btn-primary btn-sm" id="send"><i class="bi bi-send"></i> Send Request</button>
+        <span class="badge text-bg-secondary align-self-center" id="status"></span>
+      </div>
+      <label class="form-label mt-3">Response</label>
+      <div class="code-box" id="resp" style="min-height:120px">// response will appear here</div>
+      <div class="preview-box mt-3" id="tprev"><span class="muted">image preview</span></div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card-glass">
+      <div class="d-flex align-items-center justify-content-between mb-2">
+        <div class="section-title"><i class="bi bi-code-slash me-1"></i> Code Generator</div>
+        <button class="btn btn-soft btn-sm" id="copyCode"><i class="bi bi-clipboard"></i> Copy</button>
+      </div>
+      <ul class="nav nav-pills nav-sm flex-wrap gap-1 mb-2" id="langTabs"></ul>
+      <div class="code-box" id="snippet" style="min-height:280px"></div>
+    </div>
+  </div>
+</div>
+
+<div class="card-glass mt-3">
+  <div class="section-title mb-2"><i class="bi bi-box-seam me-1"></i> JavaScript SDK</div>
+  <p class="muted small mb-2">Drop the SDK on any page; it calls your API and renders the barcode automatically.</p>
+  <div class="code-box">&lt;script src="{{ request.scheme }}://{{ request.get_host }}/static/sdk/barcode-sdk.js"&gt;&lt;/script&gt;
+&lt;div id="barcode"&gt;&lt;/div&gt;
+&lt;script&gt;
+  Barcode.configure({ baseUrl: "{{ request.scheme }}://{{ request.get_host }}", apiKey: "YOUR_API_KEY" });
+  Barcode.render({ element: "#barcode", value: "0102202600001", type: "Code128" });
+&lt;/script&gt;</div>
+  <a class="btn btn-soft btn-sm mt-2" href="/static/sdk/barcode-sdk.js" download><i class="bi bi-download"></i> Download SDK</a>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const HOST = location.origin;
+function params(){ return { code: document.getElementById("t_code").value, type: document.getElementById("t_type").value }; }
+
+const LANGS = {
+  "cURL": p => `curl -H "X-API-Key: YOUR_API_KEY" \\
+  "${HOST}/api/barcode?code=${encodeURIComponent(p.code)}&type=${p.type}"`,
+  "JavaScript": p => `fetch("${HOST}/api/barcode?code=${encodeURIComponent(p.code)}&type=${p.type}", {
+  headers: { "X-API-Key": "YOUR_API_KEY" }
+})
+  .then(r => r.json())
+  .then(d => { document.getElementById("barcode").src = d.image; });`,
+  "SDK": p => `Barcode.configure({ baseUrl: "${HOST}", apiKey: "YOUR_API_KEY" });
+Barcode.render({ element: "#barcode", value: "${p.code}", type: "${p.type}" });`,
+  "Python": p => `import requests
+r = requests.get("${HOST}/api/barcode",
+    params={"code": "${p.code}", "type": "${p.type}"},
+    headers={"X-API-Key": "YOUR_API_KEY"})
+print(r.json()["image"])`,
+  "PHP": p => `<?php
+$ch = curl_init("${HOST}/api/barcode?code=${encodeURIComponent(p.code)}&type=${p.type}");
+curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+curl_setopt($ch, CURLOPT_HTTPHEADER, ["X-API-Key: YOUR_API_KEY"]);
+$data = json_decode(curl_exec($ch), true);
+echo $data["image"];`,
+  "C# / ASP.NET": p => `using var http = new HttpClient();
+http.DefaultRequestHeaders.Add("X-API-Key", "YOUR_API_KEY");
+var json = await http.GetStringAsync(
+    "${HOST}/api/barcode?code=${encodeURIComponent(p.code)}&type=${p.type}");
+Console.WriteLine(json);`,
+  "Oracle APEX": p => `-- PL/SQL (APEX_WEB_SERVICE)
+DECLARE
+  l_response CLOB;
+BEGIN
+  apex_web_service.g_request_headers(1).name  := 'X-API-Key';
+  apex_web_service.g_request_headers(1).value := 'YOUR_API_KEY';
+  l_response := apex_web_service.make_rest_request(
+    p_url => '${HOST}/api/barcode?code=${p.code}&type=${p.type}',
+    p_http_method => 'GET');
+  htp.p(l_response);
+END;`,
+  "React": p => `import { useEffect, useState } from "react";
+export default function Barcode() {
+  const [src, setSrc] = useState("");
+  useEffect(() => {
+    fetch("${HOST}/api/barcode?code=${encodeURIComponent(p.code)}&type=${p.type}",
+      { headers: { "X-API-Key": "YOUR_API_KEY" } })
+      .then(r => r.json()).then(d => setSrc(d.image));
+  }, []);
+  return <img src={src} alt="barcode" />;
+}`,
+};
+
+let activeLang = "cURL";
+function renderTabs() {
+  document.getElementById("langTabs").innerHTML = Object.keys(LANGS).map(l =>
+    `<li><button class="btn btn-soft btn-sm ${l===activeLang?'active':''}" data-l="${l}">${l}</button></li>`).join("");
+  document.querySelectorAll("#langTabs button").forEach(b => b.addEventListener("click", () => { activeLang=b.dataset.l; renderTabs(); renderSnippet(); }));
+}
+function renderSnippet() {
+  document.getElementById("snippet").textContent = LANGS[activeLang](params());
+}
+
+async function send() {
+  const p = params();
+  document.getElementById("status").textContent = "…";
+  try {
+    const res = await API.raw(`/api/barcode?code=${encodeURIComponent(p.code)}&type=${p.type}`);
+    const data = await res.json();
+    document.getElementById("status").textContent = res.status + " " + (res.ok?"OK":"ERR");
+    document.getElementById("resp").textContent = JSON.stringify(data, null, 2);
+    if (data.image) document.getElementById("tprev").innerHTML = `<img src="${data.image}" style="max-width:100%">`;
+  } catch(e){ document.getElementById("resp").textContent = e.message; }
+}
+
+["t_code","t_type"].forEach(id => document.getElementById(id).addEventListener("input", renderSnippet));
+document.getElementById("send").addEventListener("click", send);
+document.getElementById("copyCode").addEventListener("click", () => UI.copy(document.getElementById("snippet").textContent, "Snippet copied"));
+renderTabs(); renderSnippet(); send();
+</script>
+{% endblock %}

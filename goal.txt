@@ -1,0 +1,128 @@
+==========================================================
+PROJECT GOAL — Barcode Cloud API (Django Edition)
+==========================================================
+Author target: ai@dbl-digital.com
+Created: 2026-06-30
+Stack decision: Original Prompt.txt specified FastAPI. User OVERRIDE =
+                Build with PYTHON + DJANGO (Django REST Framework).
+                All other requirements from Prompt.txt remain in force.
+
+----------------------------------------------------------
+1. MISSION
+----------------------------------------------------------
+Build a production-ready Enterprise "Barcode Cloud API" platform that
+acts as middleware between client apps and the TEC-IT Barcode Service
+(https://barcode.tec-it.com/barcode.ashx). Clients NEVER call TEC-IT
+directly — they call OUR API only. Provider logic stays server-side.
+
+Sellable commercial quality. No placeholders. Every page functional.
+
+----------------------------------------------------------
+2. TECH STACK (Django mapping of the FastAPI spec)
+----------------------------------------------------------
+- Python 3.13+ (running 3.14)
+- Django 5.2  + Django REST Framework
+- drf-spectacular        -> Swagger / OpenAPI
+- djangorestframework-simplejwt -> JWT login/refresh
+- Pydantic-style validation -> DRF Serializers (Validation Layer)
+- SQLAlchemy in prompt   -> Django ORM (Repository Pattern wrapper)
+- Alembic in prompt      -> Django Migrations
+- Microsoft SQL Server (mssql-django + pyodbc), LocalDB,
+    Server=(localdb)\MSSQLLocalDB, Windows Auth, DB=BarcodeAPI,
+    auto-create DB if missing. All config via .env.
+- requests/httpx         -> async TEC-IT calls + background tasks
+- Structured logging, exception middleware, CORS, rate limiting
+- Docker + docker-compose
+- Gunicorn/Waitress for prod; IIS + Windows deployment guides
+
+----------------------------------------------------------
+3. ARCHITECTURE (Enterprise Clean Architecture, Django apps)
+----------------------------------------------------------
+barcode_cloud/            project (settings, urls, wsgi/asgi)
+  core/        config, .env loader, logging, exceptions, middleware, health
+  accounts/    User model (Admin/Developer/Viewer), JWT auth, profile
+  apikeys/     API key model + auth backend
+  barcodes/    barcode service (TEC-IT), generate endpoint, history
+  analytics/   call metrics, aggregates (daily/weekly/monthly/yearly)
+  apilogs/     request/audit/error logs
+  dashboard/   server-rendered HTML pages (Bootstrap 5)
+Layers per app: models -> repositories -> services -> serializers -> views/urls
+Cross-cutting: core/middleware, core/utils, core/exceptions
+
+----------------------------------------------------------
+4. API SURFACE
+----------------------------------------------------------
+GET  /api/barcode?code=...&type=Code128   -> generate (api-key or JWT)
+POST /api/barcode                          -> generate (full options)
+GET  /api/barcode/types                    -> supported types
+GET  /api/health                           -> API health
+GET  /api/health/sql                       -> SQL Server health
+GET  /api/health/tecit                     -> TEC-IT status
+POST /api/auth/login   /api/auth/refresh   -> JWT
+CRUD /api/users  /api/apikeys
+GET  /api/analytics/*  /api/logs/*
+Response shape:
+ { "success":true,"barcode":"...","type":"Code128","provider":"TEC-IT","image":"https://..." }
+
+----------------------------------------------------------
+5. SUPPORTED BARCODE TYPES
+----------------------------------------------------------
+Code128, Code39, Code93, Code11, EAN13, EAN8, UPC, GS1-128,
+MSI, Codabar, QRCode, PDF417, DataMatrix, Aztec
+
+----------------------------------------------------------
+6. DASHBOARD PAGES (Bootstrap 5, dark/light, glass cards, charts)
+----------------------------------------------------------
+Dashboard, Generate Barcode, Barcode Preview, History, Analytics,
+Users, API Keys, API Playground/Tester, Swagger Docs, API Logs,
+Error Logs, Activity Timeline, Settings, Profile.
+Widgets: Total/Today/Monthly calls, Total users, Most-used type,
+API/Server/SQL/TEC-IT health, Avg response time, Top consumers.
+Generator options: number, type, width, height, scale, rotation,
+margin, fg/bg color, font size, show text, download PNG/SVG,
+copy image URL, copy API URL, live preview.
+
+----------------------------------------------------------
+7. SECURITY
+----------------------------------------------------------
+JWT + API key auth, role-based authz (Admin/Developer/Viewer),
+rate limiting, request validation, input sanitization, audit logs,
+CORS, SQL-injection safe (ORM), XSS protection, structured logging.
+
+----------------------------------------------------------
+8. DEVELOPER PORTAL / SDK / SAMPLES
+----------------------------------------------------------
+API Playground, live testing, code generator, copy sample code,
+JavaScript SDK:  Barcode.render({element,value,type}).
+Sample snippets: Oracle APEX, ASP.NET MVC, PHP, Laravel, React,
+Angular, Vue, WordPress, Static HTML.
+
+----------------------------------------------------------
+9. DELIVERABLES (Prompt.txt list, all required)
+----------------------------------------------------------
+1 SQL script  2 Django project  3 Dashboard  4 Swagger
+5 Postman collection  6 Dockerfile  7 docker-compose  8 README
+9 Installation guide  10 Deployment guide  11 ER diagram
+12 API docs  13 Unit tests  14 Integration tests
+15 Production config  16 Logging  17 Monitoring
+18 Health-check APIs  19 Windows deploy guide  20 IIS deploy guide
+
+----------------------------------------------------------
+10. BUILD ORDER (step by step)
+----------------------------------------------------------
+S0  Scaffold project, venv check, requirements, .env, settings split
+S1  Core: config loader, logging, exception middleware, health
+S2  Database: SQL Server config + auto-create DB script + SQL script
+S3  accounts: User/roles, JWT login/refresh, repository+service
+S4  apikeys: model, auth backend, CRUD
+S5  barcodes: TEC-IT service, generate GET/POST, types, history model
+S6  apilogs + analytics: logging middleware, aggregates, endpoints
+S7  Swagger (drf-spectacular) + OpenAPI + Postman collection
+S8  Dashboard frontend: base layout, sidebar, navbar, dark/light,
+    all pages wired to API, charts, generator, playground, JS SDK
+S9  Tests: unit + integration
+S10 Docker, docker-compose, prod config (gunicorn/waitress)
+S11 Docs: README, install, deploy, Windows, IIS, ER diagram, API docs
+S12 Seed/admin script, final smoke test
+
+Definition of done per step: code runs, no placeholders, wired end-to-end.

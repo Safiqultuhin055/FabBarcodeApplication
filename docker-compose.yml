@@ -1,0 +1,56 @@
+# ============================================================
+# Barcode Cloud API — full stack (API + SQL Server)
+#   docker compose up --build
+#   API:     http://localhost:8000
+#   Swagger: http://localhost:8000/api/docs/
+# ============================================================
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: barcode_sqlserver
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "${DB_PASSWORD:-Strong!Passw0rd}"
+      MSSQL_PID: "Developer"
+    ports:
+      - "1433:1433"
+    volumes:
+      - mssql_data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -No -Q 'SELECT 1' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: barcode_api
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DJANGO_SETTINGS_MODULE: barcode_cloud.settings.prod
+      SECRET_KEY: "${SECRET_KEY:-change-me-in-production}"
+      DEBUG: "False"
+      ALLOWED_HOSTS: "localhost,127.0.0.1,web"
+      CSRF_TRUSTED_ORIGINS: "http://localhost:8000,http://127.0.0.1:8000"
+      CORS_ALLOWED_ORIGINS: "*"
+      SECURE_SSL_REDIRECT: "False"
+      DB_ENGINE: "mssql"
+      DB_NAME: "BarcodeAPI"
+      DB_HOST: "db"
+      DB_USER: "sa"
+      DB_PASSWORD: "${DB_PASSWORD:-Strong!Passw0rd}"
+      DB_TRUSTED_CONNECTION: "no"
+      DB_DRIVER: "ODBC Driver 18 for SQL Server"
+      DB_AUTO_CREATE: "True"
+      SEED_ON_START: "${SEED_ON_START:-true}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-Admin@12345}"
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+volumes:
+  mssql_data:

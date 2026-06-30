@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+db.sqlite3
+logs/
+staticfiles/
+.git/
+.gitignore
+.env
+.pytest_cache/
+*.md
+docs/
+postman/
+ChatGPT*.png
+Prompt.txt

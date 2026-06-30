@@ -1,0 +1,34 @@
+{% extends "partials/base.html" %}
+{% block page_title %}Activity Timeline{% endblock %}
+{% block heading %}Activity Timeline{% endblock %}
+{% block crumb %}Activity{% endblock %}
+
+{% block content %}
+<div class="card-glass">
+  <div class="section-title mb-3">Recent Activity</div>
+  <div class="timeline" id="tl"><span class="spinner"></span></div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const ICONS = { login:"box-arrow-in-right", logout:"box-arrow-right", seed:"database", create:"plus-circle", delete:"trash" };
+async function load(){
+  try {
+    const d = await API.get("/api/logs/activity/");
+    const rows = d.results || d;
+    document.getElementById("tl").innerHTML = rows.length ? rows.map(a=>`
+      <div class="tl-item"><span class="tl-dot"></span>
+        <div class="d-flex justify-content-between">
+          <div><i class="bi bi-${ICONS[a.action]||'activity'} me-1"></i>
+            <strong>${UI.escapeHtml(a.actor_username||"system")}</strong> ${UI.escapeHtml(a.action)}
+            ${a.target?`<span class="muted">· ${UI.escapeHtml(a.target)}</span>`:""}</div>
+          <span class="muted small">${UI.timeAgo(a.created_at)}</span>
+        </div>
+        ${a.detail?`<div class="muted small ms-4">${UI.escapeHtml(a.detail)}</div>`:""}
+      </div>`).join("") : `<div class="muted">No activity yet</div>`;
+  } catch(e){ UI.toast(e.message,"error"); }
+}
+load();
+</script>
+{% endblock %}

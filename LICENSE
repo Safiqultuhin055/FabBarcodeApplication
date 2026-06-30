@@ -1,0 +1,26 @@
+Barcode Cloud API — Commercial License
+Copyright (c) 2026 DBL Digital. All rights reserved.
+
+This software and its accompanying documentation (the "Software") are the
+proprietary property of DBL Digital. The Software is licensed, not sold.
+
+1. Grant. Subject to a valid commercial agreement with DBL Digital, the licensee
+   is granted a non-exclusive, non-transferable right to install and use the
+   Software for its internal business purposes.
+
+2. Restrictions. Without prior written permission you may not: (a) redistribute,
+   sublicense, sell, or lease the Software; (b) remove or alter any proprietary
+   notices; (c) use the Software to build a competing barcode-generation service.
+
+3. Third-Party Services. Barcode rendering is performed by the TEC-IT Barcode
+   Service (https://www.tec-it.com). Use of that service is subject to TEC-IT's
+   own terms and licensing.
+
+4. No Warranty. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+   EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+   MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE.
+
+5. Limitation of Liability. IN NO EVENT SHALL DBL DIGITAL BE LIABLE FOR ANY
+   CLAIM, DAMAGES, OR OTHER LIABILITY ARISING FROM THE USE OF THE SOFTWARE.
+
+For licensing inquiries: ai@dbl-digital.com

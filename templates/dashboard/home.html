@@ -1,0 +1,141 @@
+{% extends "partials/base.html" %}
+{% block page_title %}Dashboard{% endblock %}
+{% block heading %}Dashboard{% endblock %}
+{% block crumb %}Overview{% endblock %}
+
+{% block content %}
+<div class="row g-3" id="statCards">
+  {% include "partials/_stat_skeletons.html" %}
+</div>
+
+<div class="row g-3 mt-1">
+  <div class="col-lg-8">
+    <div class="card-glass h-100">
+      <div class="d-flex align-items-center justify-content-between mb-2">
+        <div class="section-title">API Usage</div>
+        <select id="tsPeriod" class="form-select form-select-sm" style="width:auto">
+          <option value="daily">Daily (30d)</option>
+          <option value="weekly">Weekly</option>
+          <option value="monthly">Monthly</option>
+          <option value="yearly">Yearly</option>
+        </select>
+      </div>
+      <canvas id="usageChart" height="110"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card-glass h-100">
+      <div class="section-title mb-2">Barcode Types</div>
+      <canvas id="typesChart" height="160"></canvas>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mt-1">
+  <div class="col-lg-4">
+    <div class="card-glass h-100">
+      <div class="section-title mb-3">System Health</div>
+      <div id="healthList" class="d-flex flex-column gap-2"><span class="spinner"></span></div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card-glass h-100">
+      <div class="section-title mb-3">Top API Consumers</div>
+      <canvas id="consumersChart" height="180"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card-glass h-100">
+      <div class="section-title mb-3">Success vs Failure</div>
+      <canvas id="statusChart" height="180"></canvas>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const palette = ["#2563eb","#7c3aed","#16a34a","#d97706","#db2777","#06b6d4","#f59e0b","#10b981","#6366f1","#ef4444","#14b8a6","#a855f7","#0ea5e9","#84cc16"];
+let usageChart, typesChart, consumersChart, statusChart;
+
+function statCard(label, value, icon, grad) {
+  return `<div class="col-6 col-xl-3"><div class="card-glass stat-card">
+    <span class="ico ${grad}"><i class="bi bi-${icon}"></i></span>
+    <span class="label">${label}</span><span class="value">${value}</span></div></div>`;
+}
+
+async function loadSummary() {
+  const s = await API.get("/api/analytics/summary");
+  document.getElementById("statCards").innerHTML =
+    statCard("Total API Calls", UI.fmtNum(s.total_api_calls), "broadcast", "g-blue") +
+    statCard("Today's Calls", UI.fmtNum(s.today_calls), "calendar-day", "g-violet") +
+    statCard("Monthly Calls", UI.fmtNum(s.monthly_calls), "calendar-month", "g-cyan") +
+    statCard("Total Users", UI.fmtNum(s.total_users), "people", "g-green") +
+    statCard("Most Used Type", s.most_used_type || "—", "upc", "g-pink") +
+    statCard("Avg Response", s.avg_response_time_ms + " ms", "speedometer2", "g-amber") +
+    statCard("Success Rate", s.success_rate + "%", "check2-circle", "g-green") +
+    statCard("Total Barcodes", UI.fmtNum(s.total_barcodes), "qr-code", "g-blue");
+}
+
+async function loadHealth() {
+  const h = await fetch("/api/health").then(r => r.json());
+  const map = { healthy: "h-ok", degraded: "h-warn", unhealthy: "h-bad" };
+  document.getElementById("healthList").innerHTML = h.components.map(c => {
+    const cls = map[c.status] || "h-warn";
+    const extra = c.latency_ms != null ? `${c.latency_ms} ms` : (c.uptime_seconds != null ? Math.round(c.uptime_seconds) + "s up" : "");
+    return `<div class="d-flex align-items-center justify-content-between">
+      <span class="text-capitalize">${c.component.replace("_"," ")}</span>
+      <span class="health-pill ${cls}"><i class="bi bi-dot"></i>${c.status} ${extra ? "· " + extra : ""}</span></div>`;
+  }).join("");
+}
+
+async function loadTimeseries(period) {
+  const t = await API.get("/api/analytics/timeseries?period=" + period);
+  const ctx = document.getElementById("usageChart");
+  const cfg = {
+    type: "line",
+    data: { labels: t.labels, datasets: [
+      { label: "Total", data: t.total, borderColor: "#2563eb", backgroundColor: "rgba(37,99,235,.12)", fill: true, tension: .35 },
+      { label: "Success", data: t.success, borderColor: "#16a34a", tension: .35 },
+      { label: "Failure", data: t.failure, borderColor: "#dc2626", tension: .35 },
+    ]},
+    options: { responsive: true, plugins: { legend: { position: "bottom" } }, scales: { y: { beginAtZero: true } } }
+  };
+  if (usageChart) usageChart.destroy();
+  usageChart = new Chart(ctx, cfg);
+}
+
+async function loadBreakdown() {
+  const b = await API.get("/api/analytics/breakdown");
+  // Types doughnut
+  if (typesChart) typesChart.destroy();
+  typesChart = new Chart(document.getElementById("typesChart"), {
+    type: "doughnut",
+    data: { labels: b.top_types.map(x => x.barcode_type), datasets: [{ data: b.top_types.map(x => x.count), backgroundColor: palette }] },
+    options: { plugins: { legend: { position: "bottom", labels: { boxWidth: 12 } } } }
+  });
+  // Consumers bar
+  if (consumersChart) consumersChart.destroy();
+  consumersChart = new Chart(document.getElementById("consumersChart"), {
+    type: "bar",
+    data: { labels: b.top_consumers.map(x => x.user__username), datasets: [{ label: "Calls", data: b.top_consumers.map(x => x.count), backgroundColor: "#7c3aed" }] },
+    options: { indexAxis: "y", plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true } } }
+  });
+  // Status doughnut
+  if (statusChart) statusChart.destroy();
+  statusChart = new Chart(document.getElementById("statusChart"), {
+    type: "doughnut",
+    data: { labels: ["Success","Failure"], datasets: [{ data: [b.status.success, b.status.failure], backgroundColor: ["#16a34a","#dc2626"] }] },
+    options: { plugins: { legend: { position: "bottom" } } }
+  });
+}
+
+document.getElementById("tsPeriod").addEventListener("change", e => loadTimeseries(e.target.value));
+
+(async () => {
+  try {
+    await Promise.all([loadSummary(), loadHealth(), loadTimeseries("daily"), loadBreakdown()]);
+  } catch (e) { UI.toast(e.message, "error"); }
+})();
+</script>
+{% endblock %}
