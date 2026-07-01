@@ -139,5 +139,38 @@ GO
 CREATE INDEX IX_activity_created ON dbo.activity_log(created_at);
 GO
 
+------------------------------------------------------------
+-- 7. Analytics rollups  -> analytics_daily_usage / analytics_daily_type_usage
+--    Per-day aggregates kept fresh by an ApiLog post_save signal and
+--    rebuilt by `manage.py rollup_analytics`. Read by the dashboard so it
+--    never scans the full api_log table.
+------------------------------------------------------------
+IF OBJECT_ID('dbo.analytics_daily_usage', 'U') IS NULL
+CREATE TABLE dbo.analytics_daily_usage (
+    id               BIGINT IDENTITY(1,1) PRIMARY KEY,
+    [date]           DATE           NOT NULL UNIQUE,
+    total_calls      INT            NOT NULL DEFAULT 0,
+    success_calls    INT            NOT NULL DEFAULT 0,
+    failure_calls    INT            NOT NULL DEFAULT 0,
+    sum_response_ms  BIGINT         NOT NULL DEFAULT 0,
+    distinct_users   INT            NOT NULL DEFAULT 0,
+    updated_at       DATETIMEOFFSET NOT NULL DEFAULT SYSDATETIMEOFFSET()
+);
+GO
+CREATE INDEX IX_daily_usage_date ON dbo.analytics_daily_usage([date]);
+GO
+
+IF OBJECT_ID('dbo.analytics_daily_type_usage', 'U') IS NULL
+CREATE TABLE dbo.analytics_daily_type_usage (
+    id            BIGINT IDENTITY(1,1) PRIMARY KEY,
+    [date]        DATE          NOT NULL,
+    barcode_type  NVARCHAR(40)  NOT NULL,
+    [count]       INT           NOT NULL DEFAULT 0,
+    CONSTRAINT UQ_daily_type UNIQUE ([date], barcode_type)
+);
+GO
+CREATE INDEX IX_daily_type_date ON dbo.analytics_daily_type_usage([date]);
+GO
+
 PRINT 'Barcode Cloud API reference schema ready.';
 GO

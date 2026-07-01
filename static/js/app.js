@@ -81,7 +81,112 @@
     return `<span class="badge ${cls}">${escapeHtml(role)}</span>`;
   }
 
-  global.UI = { toast, loading, copy, fmtNum, fmtDate, timeAgo, escapeHtml, statusClass, roleBadge };
+  // ---- Growth delta badge ----
+  function delta(pct) {
+    const n = Number(pct) || 0;
+    const dir = n > 0 ? "up" : n < 0 ? "down" : "flat";
+    const icon = n > 0 ? "arrow-up-right" : n < 0 ? "arrow-down-right" : "dash";
+    return `<span class="delta ${dir}"><i class="bi bi-${icon}"></i>${Math.abs(n)}%</span>`;
+  }
 
-  document.addEventListener("DOMContentLoaded", () => { initTheme(); initSidebar(); });
+  // ---- Tiny inline sparkline (no chart lib) ----
+  function sparkline(canvas, data, color) {
+    if (!canvas || !data || !data.length) return;
+    const ctx = canvas.getContext("2d");
+    const w = canvas.width = canvas.clientWidth || 72, h = canvas.height = 26;
+    const max = Math.max(...data, 1), min = Math.min(...data, 0);
+    const span = max - min || 1;
+    ctx.clearRect(0, 0, w, h);
+    ctx.beginPath();
+    data.forEach((v, i) => {
+      const x = (i / (data.length - 1 || 1)) * (w - 2) + 1;
+      const y = h - 2 - ((v - min) / span) * (h - 4);
+      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    });
+    ctx.strokeStyle = color || getComputedStyle(document.documentElement).getPropertyValue("--bc-primary").trim() || "#2563eb";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
+  // ---- Auto-refresh that pauses when the tab is hidden ----
+  function every(ms, fn) {
+    let id = null;
+    const tick = () => { if (!document.hidden) fn(); };
+    const start = () => { if (!id) id = setInterval(tick, ms); };
+    const stop = () => { clearInterval(id); id = null; };
+    document.addEventListener("visibilitychange", () => (document.hidden ? stop() : start()));
+    start();
+    return stop;
+  }
+
+  // ---- Command palette (Ctrl/⌘+K) ----
+  function initPalette() {
+    // Build actions from the server-rendered sidebar (respects role visibility).
+    const navActions = Array.from(document.querySelectorAll(".bc-nav a")).map(a => ({
+      label: a.textContent.trim(),
+      icon: (a.querySelector(".bi") || {}).className || "bi bi-arrow-right",
+      hint: "Page",
+      run: () => (window.location.href = a.getAttribute("href")),
+    }));
+    const extra = [
+      { label: "Toggle theme", icon: "bi bi-circle-half", hint: "Action",
+        run: () => document.getElementById("themeToggle")?.click() },
+      { label: "Open Swagger docs", icon: "bi bi-file-earmark-code", hint: "External",
+        run: () => window.open("/api/docs/", "_blank") },
+      { label: "Export analytics CSV", icon: "bi bi-download", hint: "Action",
+        run: () => (window.location.href = "/api/analytics/export") },
+      { label: "Sign out", icon: "bi bi-box-arrow-right", hint: "Action",
+        run: () => (window.location.href = "/logout/") },
+    ];
+    const actions = navActions.concat(extra);
+
+    const bd = document.createElement("div");
+    bd.className = "cmdk-backdrop";
+    bd.innerHTML = `<div class="cmdk" role="dialog" aria-modal="true">
+      <div class="cmdk-input"><i class="bi bi-search"></i>
+        <input type="text" placeholder="Search pages & actions…" aria-label="Command search">
+        <span class="kbd">esc</span></div>
+      <div class="cmdk-list"></div></div>`;
+    document.body.appendChild(bd);
+    const input = bd.querySelector("input");
+    const list = bd.querySelector(".cmdk-list");
+    let filtered = actions, cursor = 0;
+
+    function render() {
+      if (!filtered.length) { list.innerHTML = `<div class="cmdk-empty">No matches</div>`; return; }
+      list.innerHTML = filtered.map((a, i) => `<div class="cmdk-item ${i === cursor ? "active" : ""}" data-i="${i}">
+        <i class="${a.icon}"></i><span>${escapeHtml(a.label)}</span><small>${a.hint}</small></div>`).join("");
+      list.querySelectorAll(".cmdk-item").forEach(el => {
+        el.addEventListener("click", () => choose(Number(el.dataset.i)));
+      });
+    }
+    function filter(q) {
+      q = q.trim().toLowerCase();
+      filtered = q ? actions.filter(a => a.label.toLowerCase().includes(q)) : actions;
+      cursor = 0; render();
+    }
+    function open() { bd.classList.add("show"); input.value = ""; filter(""); input.focus(); }
+    function close() { bd.classList.remove("show"); }
+    function choose(i) { const a = filtered[i]; if (a) { close(); a.run(); } }
+
+    input.addEventListener("input", e => filter(e.target.value));
+    input.addEventListener("keydown", e => {
+      if (e.key === "ArrowDown") { cursor = Math.min(cursor + 1, filtered.length - 1); render(); e.preventDefault(); }
+      else if (e.key === "ArrowUp") { cursor = Math.max(cursor - 1, 0); render(); e.preventDefault(); }
+      else if (e.key === "Enter") { choose(cursor); e.preventDefault(); }
+      else if (e.key === "Escape") { close(); }
+    });
+    bd.addEventListener("click", e => { if (e.target === bd) close(); });
+    document.addEventListener("keydown", e => {
+      const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); open(); }
+      else if (e.key === "/" && !typing && !bd.classList.contains("show")) { e.preventDefault(); open(); }
+    });
+    document.querySelectorAll("[data-cmdk-open]").forEach(el => el.addEventListener("click", open));
+    global.UI.openPalette = open;
+  }
+
+  global.UI = { toast, loading, copy, fmtNum, fmtDate, timeAgo, escapeHtml, statusClass, roleBadge, delta, sparkline, every };
+
+  document.addEventListener("DOMContentLoaded", () => { initTheme(); initSidebar(); initPalette(); });
 })(window);

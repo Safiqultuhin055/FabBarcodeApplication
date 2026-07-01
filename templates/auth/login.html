@@ -1,53 +1,429 @@
 {% load static %}
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sign in · Barcode Cloud API</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'favicon.svg' %}">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
   <link href="{% static 'css/app.css' %}" rel="stylesheet">
+  <style>
+    /* ==========================================================
+       Animated login — "Barcode Scanner" live scene.
+       Layers (back -> front):
+         1. .scene       moving aurora mesh-gradient
+         2. #fx (canvas) drifting barcode field + scan laser + particles
+         3. .grid        subtle animated perspective grid floor
+         4. .auth-card   frosted transparent glass form
+       Fully self-contained; honours prefers-reduced-motion.
+       ========================================================== */
+    :root{
+      --c1:#2563eb; --c2:#7c3aed; --c3:#06b6d4; --c4:#db2777; --c5:#22c55e;
+    }
+    html,body{height:100%;}
+    body{margin:0;overflow:hidden;background:#05070f;color:#eaf0ff;
+      font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;}
+
+    .login-stage{position:fixed;inset:0;display:grid;place-items:center;padding:20px;}
+
+    /* ---- 1. Aurora mesh ---- */
+    .scene{position:absolute;inset:-20%;z-index:0;filter:blur(0);}
+    .blob{position:absolute;border-radius:50%;filter:blur(70px);opacity:.55;
+      mix-blend-mode:screen;will-change:transform;}
+    .blob.b1{width:46vw;height:46vw;background:radial-gradient(circle,var(--c1),transparent 62%);
+      top:-6%;left:-4%;animation:drift1 18s ease-in-out infinite;}
+    .blob.b2{width:42vw;height:42vw;background:radial-gradient(circle,var(--c2),transparent 62%);
+      bottom:-10%;right:-6%;animation:drift2 22s ease-in-out infinite;}
+    .blob.b3{width:34vw;height:34vw;background:radial-gradient(circle,var(--c3),transparent 62%);
+      top:30%;left:55%;animation:drift3 26s ease-in-out infinite;}
+    .blob.b4{width:28vw;height:28vw;background:radial-gradient(circle,var(--c4),transparent 62%);
+      bottom:8%;left:12%;animation:drift1 24s ease-in-out infinite reverse;}
+    @keyframes drift1{0%,100%{transform:translate(0,0) scale(1);}50%{transform:translate(6vw,5vh) scale(1.15);}}
+    @keyframes drift2{0%,100%{transform:translate(0,0) scale(1.05);}50%{transform:translate(-7vw,-4vh) scale(.9);}}
+    @keyframes drift3{0%,100%{transform:translate(0,0) scale(1);}50%{transform:translate(-5vw,6vh) scale(1.2);}}
+
+    /* ---- 2. Canvas ---- */
+    #fx{position:absolute;inset:0;z-index:1;}
+
+    /* ---- 3. Perspective grid floor ---- */
+    .grid{position:absolute;left:-25%;right:-25%;bottom:-10%;height:55vh;z-index:1;
+      background-image:linear-gradient(rgba(120,160,255,.16) 1px,transparent 1px),
+        linear-gradient(90deg,rgba(120,160,255,.16) 1px,transparent 1px);
+      background-size:44px 44px;
+      transform:perspective(420px) rotateX(66deg);
+      mask-image:linear-gradient(to top,#000 5%,transparent 78%);
+      -webkit-mask-image:linear-gradient(to top,#000 5%,transparent 78%);
+      animation:floor 8s linear infinite;opacity:.7;}
+    @keyframes floor{to{background-position:0 44px,44px 0;}}
+
+    /* ---- 4. Glass card ---- */
+    .auth-stack{position:relative;z-index:3;width:100%;max-width:430px;
+      perspective:1200px;}
+    .auth-card{
+      position:relative;padding:38px 34px 30px;border-radius:22px;
+      background:rgba(20,26,48,.42);
+      border:1px solid rgba(255,255,255,.14);
+      box-shadow:0 30px 80px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.18);
+      backdrop-filter:blur(18px) saturate(140%);
+      -webkit-backdrop-filter:blur(18px) saturate(140%);
+      animation:cardIn 1s cubic-bezier(.16,1,.3,1) both;
+      overflow:hidden;}
+    /* animated conic border glow */
+    .auth-card::before{content:"";position:absolute;inset:-2px;border-radius:24px;z-index:-1;
+      background:conic-gradient(from 0deg,var(--c1),var(--c2),var(--c3),var(--c4),var(--c1));
+      filter:blur(14px);opacity:.55;animation:spin 8s linear infinite;}
+    /* moving sheen */
+    .auth-card::after{content:"";position:absolute;top:0;left:-60%;width:60%;height:100%;
+      background:linear-gradient(105deg,transparent,rgba(255,255,255,.14),transparent);
+      transform:skewX(-18deg);animation:sheen 6s ease-in-out infinite;pointer-events:none;}
+    @keyframes spin{to{transform:rotate(360deg);}}
+    @keyframes sheen{0%,60%{left:-60%;}85%,100%{left:130%;}}
+    @keyframes cardIn{from{opacity:0;transform:translateY(38px) rotateX(12deg) scale(.96);}
+      to{opacity:1;transform:none;}}
+
+    /* Reveal = opacity/transform only. Elements with their OWN continuous
+       animation instead use opacity-only fadeIn so both run together
+       (a second `animation` on the same element would otherwise cancel rise). */
+    .stagger{opacity:0;animation:rise .7s cubic-bezier(.16,1,.3,1) forwards;}
+    .d1{animation-delay:.25s;} .d2{animation-delay:.38s;} .d3{animation-delay:.5s;}
+    .d4{animation-delay:.62s;} .d5{animation-delay:.74s;} .d6{animation-delay:.86s;}
+    @keyframes rise{from{opacity:0;transform:translateY(14px);}to{opacity:1;transform:none;}}
+    @keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
+
+    /* ---- Logo with live scan beam ---- */
+    .brand-logo{width:74px;height:74px;margin:0 auto;border-radius:20px;position:relative;
+      display:grid;place-items:center;color:#fff;font-size:2rem;overflow:hidden;opacity:0;
+      background:linear-gradient(135deg,var(--c1),var(--c2));
+      box-shadow:0 12px 34px rgba(37,99,235,.55);
+      animation:fadeIn .6s ease .25s both, logoFloat 5s ease-in-out 1s infinite;}
+    .brand-logo::after{content:"";position:absolute;left:0;right:0;height:22%;
+      background:linear-gradient(180deg,rgba(120,220,255,.9),rgba(120,220,255,0));
+      box-shadow:0 0 18px 4px rgba(120,220,255,.8);animation:scanY 2.4s ease-in-out infinite;}
+    @keyframes scanY{0%{top:-25%;}50%{top:100%;}100%{top:-25%;}}
+    @keyframes logoFloat{0%,100%{transform:translateY(0);}50%{transform:translateY(-7px);}}
+
+    .brand-title{font-weight:800;font-size:1.5rem;letter-spacing:-.5px;margin:16px 0 4px;opacity:0;
+      background:linear-gradient(90deg,#fff,#bcd0ff,#fff);background-size:220% 100%;
+      -webkit-background-clip:text;background-clip:text;color:transparent;
+      animation:fadeIn .6s ease .38s both, shine 5s linear infinite;}
+    @keyframes shine{to{background-position:220% 0;}}
+    .brand-sub{color:#9fb0d6;font-size:.85rem;}
+
+    /* ---- Inputs ---- */
+    .fld{position:relative;margin-bottom:18px;}
+    .fld label{display:block;font-size:.76rem;font-weight:600;color:#9fb0d6;
+      text-transform:uppercase;letter-spacing:.06em;margin-bottom:7px;}
+    .fld .wrap{position:relative;display:flex;align-items:center;}
+    .fld .wrap>i{position:absolute;left:14px;color:#8ea3cf;font-size:1.05rem;transition:.25s;}
+    .fld input{width:100%;padding:13px 14px 13px 42px;border-radius:12px;color:#eaf0ff;
+      background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);
+      outline:none;transition:border-color .25s,box-shadow .25s,background .25s;font-size:.95rem;}
+    .fld input::placeholder{color:#67789e;}
+    .fld input:focus{background:rgba(255,255,255,.1);border-color:var(--c3);
+      box-shadow:0 0 0 4px rgba(6,182,212,.18);}
+    .fld input:focus + i,.fld .wrap:focus-within>i{color:var(--c3);transform:scale(1.12);}
+    /* underline sweep on focus */
+    .fld .wrap::after{content:"";position:absolute;left:12px;right:12px;bottom:0;height:2px;
+      background:linear-gradient(90deg,var(--c1),var(--c3),var(--c4));border-radius:2px;
+      transform:scaleX(0);transform-origin:left;transition:transform .35s ease;}
+    .fld .wrap:focus-within::after{transform:scaleX(1);}
+
+    /* ---- Button ---- */
+    .btn-scan{position:relative;width:100%;padding:13px;border:0;border-radius:12px;overflow:hidden;
+      font-weight:700;font-size:.98rem;color:#fff;cursor:pointer;letter-spacing:.02em;opacity:0;
+      display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;
+      background:linear-gradient(90deg,var(--c1),var(--c2),var(--c4),var(--c1));
+      background-size:300% 100%;
+      animation:fadeIn .6s ease .74s both, btnFlow 6s linear infinite;
+      box-shadow:0 12px 30px rgba(37,99,235,.45);transition:transform .2s,box-shadow .2s;}
+    .btn-scan:hover{transform:translateY(-2px);box-shadow:0 16px 40px rgba(124,58,237,.55);}
+    .btn-scan:active{transform:translateY(0) scale(.99);}
+    .btn-scan[disabled]{cursor:progress;}
+    .btn-scan::after{content:"";position:absolute;top:0;left:-40%;width:40%;height:100%;
+      background:linear-gradient(105deg,transparent,rgba(255,255,255,.4),transparent);
+      transform:skewX(-20deg);animation:sheen 3.2s ease-in-out infinite 1s;}
+    @keyframes btnFlow{to{background-position:300% 0;}}
+    .btn-spin{width:18px;height:18px;border:2.5px solid rgba(255,255,255,.4);
+      border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;}
+
+    /* ---- Password show/hide + caps-lock hint ---- */
+    .fld .toggle-pw{position:absolute;right:10px;background:none;border:0;color:#8ea3cf;
+      cursor:pointer;padding:6px;font-size:1.05rem;border-radius:8px;transition:.2s;}
+    .fld .toggle-pw:hover{color:var(--c3);}
+    .fld input[type=password],.fld input#pw{padding-right:42px;}
+    .caps-hint{display:none;align-items:center;gap:6px;margin-top:6px;font-size:.74rem;color:#ffcf6b;}
+    .caps-hint.show{display:flex;}
+
+    /* ---- 3D parallax tilt ---- */
+    .tilt{transition:transform .18s ease-out;transform-style:preserve-3d;will-change:transform;}
+
+    .demo{text-align:center;margin-top:22px;color:#8ea3cf;font-size:.82rem;}
+    .demo code{color:#8fd0ff;background:rgba(120,180,255,.12);padding:2px 7px;border-radius:6px;}
+    .alert{background:rgba(220,38,38,.15);border:1px solid rgba(220,38,38,.4);color:#ffc9c9;
+      border-radius:10px;}
+
+    /* theme toggle */
+    .theme-fab{position:fixed;top:18px;right:20px;z-index:4;width:42px;height:42px;border-radius:12px;
+      display:grid;place-items:center;cursor:pointer;color:#dbe6ff;
+      background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(8px);}
+    .theme-fab:hover{color:#fff;border-color:var(--c3);}
+
+    /* light theme swaps the deep canvas for a soft daylight scene */
+    [data-theme="light"] body{background:#eef2fb;color:#1e2438;}
+    [data-theme="light"] .auth-card{background:rgba(255,255,255,.55);border-color:rgba(255,255,255,.7);
+      box-shadow:0 30px 70px rgba(37,60,120,.25),inset 0 1px 0 rgba(255,255,255,.8);}
+    [data-theme="light"] .brand-title{background:linear-gradient(90deg,#1e2438,#2563eb,#1e2438);
+      background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;}
+    [data-theme="light"] .brand-sub,[data-theme="light"] .fld label,[data-theme="light"] .demo{color:#5a6b93;}
+    [data-theme="light"] .fld input{background:rgba(255,255,255,.7);border-color:rgba(30,60,120,.15);color:#1e2438;}
+    [data-theme="light"] .fld input:focus{background:#fff;}
+    [data-theme="light"] .grid{background-image:linear-gradient(rgba(37,99,235,.14) 1px,transparent 1px),
+        linear-gradient(90deg,rgba(37,99,235,.14) 1px,transparent 1px);}
+    [data-theme="light"] .theme-fab{background:rgba(255,255,255,.7);border-color:rgba(30,60,120,.15);color:#1e2438;}
+
+    @media (prefers-reduced-motion: reduce){
+      .blob,.grid,.auth-card,.auth-card::before,.auth-card::after,.btn-scan,.btn-scan::after,
+      .brand-logo,.brand-logo::after,.brand-title,.stagger,.tilt{animation:none!important;transition:none!important;}
+      .stagger,.brand-logo,.brand-title,.btn-scan{opacity:1!important;}
+      .tilt{transform:none!important;}
+    }
+  </style>
 </head>
 <body>
-<div class="auth-wrap">
-  <div class="auth-card card-glass">
-    <div class="text-center mb-4">
-      <div class="auth-logo mx-auto mb-3"><i class="bi bi-upc-scan"></i></div>
-      <h4 class="mb-1 fw-bold">Barcode Cloud API</h4>
-      <div class="muted small">Enterprise Barcode Generation Platform</div>
+  <button class="theme-fab" id="themeToggle" title="Toggle theme"><i class="bi bi-sun-fill"></i></button>
+
+  <div class="login-stage">
+    <div class="scene" aria-hidden="true">
+      <span class="blob b1"></span><span class="blob b2"></span>
+      <span class="blob b3"></span><span class="blob b4"></span>
     </div>
+    <canvas id="fx" aria-hidden="true"></canvas>
+    <div class="grid" aria-hidden="true"></div>
 
-    {% if messages %}
-      {% for m in messages %}<div class="alert alert-{{ m.tags|default:'danger' }} py-2">{{ m }}</div>{% endfor %}
-    {% endif %}
+    <div class="auth-stack">
+      <div class="tilt" id="tilt">
+      <div class="auth-card">
+        <div class="text-center">
+          <div class="brand-logo"><i class="bi bi-upc-scan"></i></div>
+          <div class="brand-title">Barcode Cloud API</div>
+          <div class="brand-sub stagger d2">Enterprise Barcode Generation Platform</div>
+        </div>
 
-    <form method="post" action="{% url 'dashboard:login' %}">
-      {% csrf_token %}
-      <div class="mb-3">
-        <label class="form-label">Username</label>
-        <div class="input-group">
-          <span class="input-group-text bg-transparent"><i class="bi bi-person"></i></span>
-          <input name="username" class="form-control" value="{{ username|default:'' }}" autofocus required>
+        {% if messages %}
+          {% for m in messages %}<div class="alert py-2 mt-3 stagger d3">{{ m }}</div>{% endfor %}
+        {% endif %}
+
+        <form method="post" action="{% url 'dashboard:login' %}" class="mt-4" id="loginForm">
+          {% csrf_token %}
+          <div class="fld stagger d3">
+            <label>Username</label>
+            <div class="wrap">
+              <input name="username" value="{{ username|default:'' }}" placeholder="Enter your username" autocomplete="username" autofocus required>
+              <i class="bi bi-person"></i>
+            </div>
+          </div>
+          <div class="fld stagger d4">
+            <label>Password</label>
+            <div class="wrap">
+              <input id="pw" name="password" type="password" placeholder="Enter your password" autocomplete="current-password" required>
+              <i class="bi bi-lock"></i>
+              <button type="button" class="toggle-pw" id="togglePw" tabindex="-1" aria-label="Show password"><i class="bi bi-eye"></i></button>
+            </div>
+            <div class="caps-hint" id="capsHint"><i class="bi bi-capslock-fill"></i> Caps Lock is on</div>
+          </div>
+          <button class="btn-scan" type="submit" id="loginBtn">
+            <span class="btn-label"><i class="bi bi-box-arrow-in-right"></i> Sign in</span>
+          </button>
+        </form>
+
+        <div class="demo stagger d6">
+          Demo: <code>admin / Admin@12345</code>
         </div>
       </div>
-      <div class="mb-3">
-        <label class="form-label">Password</label>
-        <div class="input-group">
-          <span class="input-group-text bg-transparent"><i class="bi bi-lock"></i></span>
-          <input name="password" type="password" class="form-control" required>
-        </div>
       </div>
-      <button class="btn btn-primary w-100 py-2 fw-semibold" type="submit">
-        <i class="bi bi-box-arrow-in-right me-1"></i> Sign in
-      </button>
-    </form>
-
-    <div class="text-center mt-4 muted small">
-      Demo: <code>admin / Admin@12345</code>
     </div>
   </div>
-</div>
-<script src="{% static 'js/app.js' %}"></script>
+
+  <script>
+  // ---------- Theme (shares the dashboard's storage key) ----------
+  (function () {
+    var KEY = "bc-theme";
+    var saved = localStorage.getItem(KEY) || "dark";
+    document.documentElement.setAttribute("data-theme", saved);
+    function icon(t){ var i=document.querySelector("#themeToggle .bi");
+      if(i) i.className = "bi " + (t==="dark" ? "bi-sun-fill" : "bi-moon-stars-fill"); }
+    icon(saved);
+    document.getElementById("themeToggle").addEventListener("click", function () {
+      var cur = document.documentElement.getAttribute("data-theme");
+      var next = cur === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", next);
+      localStorage.setItem(KEY, next); icon(next);
+    });
+  })();
+
+  // ---------- Password show/hide ----------
+  (function () {
+    var btn = document.getElementById("togglePw"), pw = document.getElementById("pw");
+    if (!btn || !pw) return;
+    btn.addEventListener("click", function () {
+      var show = pw.type === "password";
+      pw.type = show ? "text" : "password";
+      btn.querySelector("i").className = "bi " + (show ? "bi-eye-slash" : "bi-eye");
+      btn.setAttribute("aria-label", show ? "Hide password" : "Show password");
+      pw.focus();
+    });
+  })();
+
+  // ---------- Caps Lock warning ----------
+  (function () {
+    var pw = document.getElementById("pw"), hint = document.getElementById("capsHint");
+    if (!pw || !hint) return;
+    function check(e){ if (e.getModifierState) hint.classList.toggle("show", e.getModifierState("CapsLock")); }
+    pw.addEventListener("keydown", check);
+    pw.addEventListener("keyup", check);
+    pw.addEventListener("blur", function(){ hint.classList.remove("show"); });
+  })();
+
+  // ---------- Submit -> loading state ----------
+  (function () {
+    var form = document.getElementById("loginForm"), btn = document.getElementById("loginBtn");
+    if (!form || !btn) return;
+    form.addEventListener("submit", function () {
+      btn.disabled = true;
+      btn.querySelector(".btn-label").innerHTML = '<span class="btn-spin"></span> Authenticating…';
+    });
+  })();
+
+  // ---------- 3D parallax tilt (follows cursor) ----------
+  (function () {
+    var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var tilt = document.getElementById("tilt");
+    if (reduce || !tilt || matchMedia("(pointer: coarse)").matches) return;
+    var raf = null, tx = 0, ty = 0;
+    function apply(){ tilt.style.transform = "rotateX(" + ty + "deg) rotateY(" + tx + "deg)"; raf = null; }
+    addEventListener("mousemove", function (e) {
+      var cx = innerWidth / 2, cy = innerHeight / 2;
+      tx = ((e.clientX - cx) / cx) * 6;      // max 6deg
+      ty = -((e.clientY - cy) / cy) * 6;
+      if (!raf) raf = requestAnimationFrame(apply);
+    });
+    addEventListener("mouseleave", function () { tx = ty = 0; if (!raf) raf = requestAnimationFrame(apply); });
+  })();
+
+  // ---------- Live "barcode scanner" canvas ----------
+  (function () {
+    var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) return;
+    var cv = document.getElementById("fx"), ctx = cv.getContext("2d");
+    var mouse = { x: -999, y: -999 };
+    addEventListener("mousemove", function (e) { mouse.x = e.clientX; mouse.y = e.clientY; });
+    addEventListener("mouseleave", function () { mouse.x = mouse.y = -999; });
+    var W, H, DPR = Math.min(window.devicePixelRatio || 1, 2);
+    var bars = [], parts = [], scan = 0, t = 0;
+
+    function palette() {
+      // slightly brighter lines on dark, softer on light
+      var light = document.documentElement.getAttribute("data-theme") === "light";
+      return light
+        ? { bar: "rgba(37,99,235,", part: "rgba(80,120,220,", link: "rgba(80,120,220," }
+        : { bar: "rgba(150,190,255,", part: "rgba(150,200,255,", link: "rgba(120,170,255," };
+    }
+
+    function build() {
+      W = cv.width = innerWidth * DPR; H = cv.height = innerHeight * DPR;
+      cv.style.width = innerWidth + "px"; cv.style.height = innerHeight + "px";
+      // barcode field: vertical bars of random width & phase, drifting slowly
+      bars = [];
+      var x = 0;
+      while (x < innerWidth + 40) {
+        var w = 2 + Math.random() * 7;
+        bars.push({ x: x, w: w, base: 0.05 + Math.random() * 0.10, ph: Math.random() * Math.PI * 2 });
+        x += w + 3 + Math.random() * 9;
+      }
+      // floating particles (nodes)
+      var n = Math.min(70, Math.floor(innerWidth / 22));
+      parts = [];
+      for (var i = 0; i < n; i++) {
+        parts.push({
+          x: Math.random() * innerWidth, y: Math.random() * innerHeight,
+          vx: (Math.random() - .5) * .35, vy: (Math.random() - .5) * .35,
+          r: 1 + Math.random() * 2
+        });
+      }
+    }
+
+    function frame() {
+      t += 0.016;
+      ctx.clearRect(0, 0, W, H);
+      ctx.save(); ctx.scale(DPR, DPR);
+      var col = palette();
+
+      // scan beam position (top -> bottom loop)
+      scan += 1.6;
+      if (scan > innerHeight + 120) scan = -120;
+
+      // 1. barcode bars — brighten near the scan beam
+      for (var i = 0; i < bars.length; i++) {
+        var b = bars[i];
+        var drift = Math.sin(t * 0.6 + b.ph) * 6;
+        var bx = b.x + drift;
+        // glow factor: how close a representative point is to the beam
+        var mid = innerHeight * 0.5;
+        var near = 1 - Math.min(1, Math.abs(mid - scan) / 220);
+        var a = b.base + near * 0.5;
+        ctx.fillStyle = col.bar + a.toFixed(3) + ")";
+        ctx.fillRect(bx, 0, b.w, innerHeight);
+      }
+
+      // 2. scan laser line + glow trail
+      var g = ctx.createLinearGradient(0, scan - 60, 0, scan + 8);
+      g.addColorStop(0, "rgba(120,220,255,0)");
+      g.addColorStop(1, "rgba(120,220,255,0.28)");
+      ctx.fillStyle = g; ctx.fillRect(0, scan - 60, innerWidth, 68);
+      ctx.fillStyle = "rgba(150,230,255,0.9)";
+      ctx.shadowColor = "rgba(120,220,255,0.9)"; ctx.shadowBlur = 18;
+      ctx.fillRect(0, scan, innerWidth, 2);
+      ctx.shadowBlur = 0;
+
+      // 3. particle network — with gentle pull toward the cursor + link lines
+      for (var p = 0; p < parts.length; p++) {
+        var q = parts[p];
+        var mdx = mouse.x - q.x, mdy = mouse.y - q.y, md = mdx * mdx + mdy * mdy;
+        if (md < 180 * 180) {           // ease toward cursor when near
+          var f = 0.0006;
+          q.vx += mdx * f; q.vy += mdy * f;
+        }
+        q.vx *= 0.99; q.vy *= 0.99;     // damping so they settle
+        q.x += q.vx; q.y += q.vy;
+        if (q.x < 0 || q.x > innerWidth) q.vx *= -1;
+        if (q.y < 0 || q.y > innerHeight) q.vy *= -1;
+        ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, Math.PI * 2);
+        ctx.fillStyle = col.part + "0.6)"; ctx.fill();
+        // link to cursor
+        if (md < 170 * 170) {
+          ctx.strokeStyle = col.link + (0.35 * (1 - md / 28900)).toFixed(3) + ")";
+          ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(mouse.x, mouse.y); ctx.stroke();
+        }
+        for (var k = p + 1; k < parts.length; k++) {
+          var o = parts[k], dx = q.x - o.x, dy = q.y - o.y, d = dx * dx + dy * dy;
+          if (d < 120 * 120) {
+            ctx.strokeStyle = col.link + (0.14 * (1 - d / 14400)).toFixed(3) + ")";
+            ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(o.x, o.y); ctx.stroke();
+          }
+        }
+      }
+      ctx.restore();
+      requestAnimationFrame(frame);
+    }
+
+    build();
+    addEventListener("resize", build);
+    requestAnimationFrame(frame);
+  })();
+  </script>
 </body>
 </html>

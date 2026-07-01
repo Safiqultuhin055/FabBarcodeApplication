@@ -1,0 +1,103 @@
+==========================================================
+ Barcode Cloud API — RUN COMMANDS
+==========================================================
+Python venv: .venv\Scripts\python.exe
+Settings   : barcode_cloud.settings.dev
+
+----------------------------------------------------------
+ADMIN LOGIN
+----------------------------------------------------------
+  Username : admin
+  Password : Admin@12345
+  Email    : admin@dbl-digital.com
+
+  Sample users (password: Passw0rd!):
+    developer / Passw0rd!   (role: developer)
+    viewer    / Passw0rd!   (role: viewer)
+
+  Override admin at seed time with env vars:
+    ADMIN_USERNAME, ADMIN_PASSWORD, ADMIN_EMAIL
+
+==========================================================
+ A) QUICK RUN — SQLite (no SQL Server needed)
+==========================================================
+PowerShell:
+  $env:DB_ENGINE="sqlite"; $env:DEBUG="True"
+  .\.venv\Scripts\python.exe manage.py migrate
+  .\.venv\Scripts\python.exe manage.py seed_data --demo
+  .\.venv\Scripts\python.exe manage.py rollup_analytics --truncate
+  .\.venv\Scripts\python.exe manage.py runserver 127.0.0.1:8777
+
+Git Bash:
+  export DB_ENGINE=sqlite DEBUG=True
+  ./.venv/Scripts/python.exe manage.py migrate
+  ./.venv/Scripts/python.exe manage.py seed_data --demo
+  ./.venv/Scripts/python.exe manage.py rollup_analytics --truncate
+  ./.venv/Scripts/python.exe manage.py runserver 127.0.0.1:8777
+
+==========================================================
+ B) REAL RUN — Microsoft SQL Server LocalDB (default engine)
+==========================================================
+  Server=(localdb)\MSSQLLocalDB, Windows Auth, DB=BarcodeAPI (auto-created)
+
+PowerShell:
+  .\.venv\Scripts\python.exe manage.py create_database
+  .\.venv\Scripts\python.exe manage.py migrate
+  .\.venv\Scripts\python.exe manage.py seed_data --demo
+  .\.venv\Scripts\python.exe manage.py rollup_analytics --truncate
+  .\.venv\Scripts\python.exe manage.py runserver 127.0.0.1:8000
+
+==========================================================
+ URLS
+==========================================================
+  Dashboard   : http://127.0.0.1:8777/          (login required)
+  Login       : http://127.0.0.1:8777/login/
+  Swagger UI  : http://127.0.0.1:8777/api/docs/
+  ReDoc       : http://127.0.0.1:8777/api/redoc/
+  OpenAPI     : http://127.0.0.1:8777/api/schema/
+  Django admin: http://127.0.0.1:8777/admin/
+
+==========================================================
+ KEY API ENDPOINTS
+==========================================================
+  GET  /api/health              /api/health/sql   /api/health/tecit
+  POST /api/auth/login          {"username","password"} -> JWT
+  POST /api/auth/refresh        {"refresh"} -> new access
+  GET  /api/barcode?code=...&type=Code128    (JSON; native render, own engine)
+  GET  /api/barcode/image?code=...&type=...   (public image bytes: png/svg/gif/jpg/bmp)
+  GET  /api/barcode/download?code=...          (file download)
+  GET  /api/barcode/types
+  GET  /api/analytics/summary        (widgets + growth deltas)
+  GET  /api/analytics/breakdown
+  GET  /api/analytics/timeseries?period=daily|weekly|monthly|yearly
+  GET  /api/analytics/hourly?days=7
+  GET  /api/analytics/export         (CSV download)
+  GET  /api/logs/requests  /api/logs/errors  /api/logs/activity
+
+  Login + call analytics (Git Bash):
+    TOK=$(curl -s -X POST http://127.0.0.1:8777/api/auth/login \
+      -H "Content-Type: application/json" \
+      -d '{"username":"admin","password":"Admin@12345"}' \
+      | ./.venv/Scripts/python.exe -c "import sys,json;print(json.load(sys.stdin)['access'])")
+    curl -s http://127.0.0.1:8777/api/analytics/summary -H "Authorization: Bearer $TOK"
+
+==========================================================
+ TESTS
+==========================================================
+  .\.venv\Scripts\python.exe -m pytest -q
+
+==========================================================
+ ANALYTICS ROLLUP (persisted aggregates)
+==========================================================
+  Kept fresh live by an ApiLog post_save signal.
+  Rebuild / backfill:
+    manage.py rollup_analytics                # all days in logs
+    manage.py rollup_analytics --days 30      # last 30 days
+    manage.py rollup_analytics --truncate     # wipe + full repair
+  Schedule nightly for accurate distinct_users.
+
+==========================================================
+ PRODUCTION (Waitress on Windows)
+==========================================================
+  .\.venv\Scripts\python.exe scripts\serve_waitress.py
+==========================================================

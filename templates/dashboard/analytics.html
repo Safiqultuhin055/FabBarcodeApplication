@@ -4,6 +4,10 @@
 {% block crumb %}Analytics{% endblock %}
 
 {% block content %}
+<div class="d-flex justify-content-end mb-2">
+  <a class="btn btn-soft btn-sm" href="/api/analytics/export"><i class="bi bi-download me-1"></i>Export CSV</a>
+</div>
+
 <div class="row g-3" id="kpis"></div>
 
 <div class="card-glass mt-3">
@@ -23,27 +27,42 @@
   <div class="col-lg-6"><div class="card-glass h-100"><div class="section-title mb-2">Top Barcode Types</div><canvas id="typeBar" height="160"></canvas></div></div>
   <div class="col-lg-6"><div class="card-glass h-100"><div class="section-title mb-2">Top Clients</div><canvas id="clientBar" height="160"></canvas></div></div>
 </div>
+
+<div class="card-glass mt-3">
+  <div class="section-title mb-2">Traffic by Hour of Day <span class="muted small">(last 7 days)</span></div>
+  <canvas id="hourly" height="80"></canvas>
+</div>
 {% endblock %}
 
 {% block extra_js %}
 <script>
 const palette = ["#2563eb","#7c3aed","#16a34a","#d97706","#db2777","#06b6d4","#f59e0b","#10b981","#6366f1","#ef4444"];
-let trend, typeBar, clientBar;
+let trend, typeBar, clientBar, hourly;
 
-function kpi(label, val, sub, grad, icon) {
+function kpi(label, val, sub, grad, icon, deltaPct) {
+  const d = deltaPct != null ? UI.delta(deltaPct) : `<span class="muted small">${sub||""}</span>`;
   return `<div class="col-6 col-xl-3"><div class="card-glass stat-card">
     <span class="ico ${grad}"><i class="bi bi-${icon}"></i></span>
-    <span class="label">${label}</span><span class="value">${val}</span>
-    <span class="muted small">${sub||""}</span></div></div>`;
+    <span class="label">${label}</span><span class="value">${val}</span>${d}</div></div>`;
 }
 
 async function loadKpis() {
   const s = await API.get("/api/analytics/summary");
   document.getElementById("kpis").innerHTML =
-    kpi("Total Calls", UI.fmtNum(s.total_api_calls), "all time", "g-blue", "broadcast") +
+    kpi("Today's Calls", UI.fmtNum(s.today_calls), "", "g-violet", "calendar-day", s.today_growth) +
+    kpi("Monthly Calls", UI.fmtNum(s.monthly_calls), "", "g-cyan", "calendar-month", s.monthly_growth) +
     kpi("Success Rate", s.success_rate + "%", "of all calls", "g-green", "check2-circle") +
-    kpi("Failure Rate", s.failure_rate + "%", "errors", "g-pink", "x-octagon") +
     kpi("Avg Response", s.avg_response_time_ms + " ms", "latency", "g-amber", "speedometer2");
+}
+
+async function loadHourly() {
+  const h = await API.get("/api/analytics/hourly?days=7");
+  if (hourly) hourly.destroy();
+  hourly = new Chart(document.getElementById("hourly"), {
+    type: "bar",
+    data: { labels: h.labels, datasets: [{ label: "Calls", data: h.counts, backgroundColor: "#06b6d4" }] },
+    options: { plugins: { legend: { display:false } }, scales: { y: { beginAtZero:true } } }
+  });
 }
 
 async function loadTrend(p) {
@@ -81,6 +100,6 @@ document.querySelectorAll("#periodBtns button").forEach(btn => btn.addEventListe
   btn.classList.add("active"); loadTrend(btn.dataset.p);
 }));
 
-(async()=>{ try { await Promise.all([loadKpis(), loadTrend("daily"), loadBreakdown()]); } catch(e){ UI.toast(e.message,"error"); } })();
+(async()=>{ try { await Promise.all([loadKpis(), loadTrend("daily"), loadBreakdown(), loadHourly()]); } catch(e){ UI.toast(e.message,"error"); } })();
 </script>
 {% endblock %}

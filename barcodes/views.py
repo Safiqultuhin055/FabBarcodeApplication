@@ -2,7 +2,7 @@
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import mixins, viewsets
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, authentication_classes, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -33,7 +33,8 @@ def _tag_request(request, value, type_name):
 
 
 class BarcodeGenerateView(APIView):
-    """Generate a barcode image URL via TEC-IT (provider hidden server-side)."""
+    """Generate a barcode. Rendered natively in-process; the response `image`
+    points to our own /api/barcode/image endpoint (no external provider)."""
 
     permission_classes = [IsAuthenticated]
 
@@ -70,6 +71,7 @@ class BarcodeGenerateView(APIView):
             user=request.user,
             api_key=getattr(request, "auth", None),
             client_ip=get_client_ip(request),
+            base_url=request.build_absolute_uri("/")[:-1],
         )
         return Response(result)
 
@@ -88,6 +90,37 @@ class BarcodeTypesView(APIView):
         })
 
 
+@extend_schema(
+    tags=["Barcode"], summary="Rendered barcode image (public, streamable)",
+    description="Returns the barcode image bytes directly — usable in an <img> tag "
+                "or shareable URL. Rendered natively by Barcode Cloud.",
+    parameters=[
+        OpenApiParameter("code", str, required=True), OpenApiParameter("type", str),
+        OpenApiParameter("scale", int), OpenApiParameter("rotation", int),
+        OpenApiParameter("fg_color", str), OpenApiParameter("bg_color", str),
+        OpenApiParameter("show_text", bool), OpenApiParameter("image_type", str),
+    ],
+    responses={200: OpenApiTypes.BINARY},
+)
+@api_view(["GET"])
+@permission_classes([AllowAny])
+@authentication_classes([])
+def barcode_image(request):
+    """Public image endpoint — the URL returned in the generate response."""
+    from django.http import HttpResponse
+
+    _tag_request(request, request.query_params.get("code", ""), request.query_params.get("type", ""))
+    ser = GenerateSerializer(data=request.query_params)
+    ser.is_valid(raise_exception=True)
+    data = ser.validated_data
+    content, content_type, _ = BarcodeService().render_bytes(
+        value=data["code"], type_name=data["type"], options=_options_from(data),
+    )
+    resp = HttpResponse(content, content_type=content_type)
+    resp["Cache-Control"] = "public, max-age=86400"
+    return resp
+
+
 @extend_schema(tags=["Barcode"], summary="Download rendered barcode (PNG/SVG)",
                responses={200: OpenApiTypes.BINARY})
 @api_view(["GET"])
@@ -98,7 +131,7 @@ def barcode_download(request):
     ser = GenerateSerializer(data=request.query_params)
     ser.is_valid(raise_exception=True)
     data = ser.validated_data
-    content, content_type, filename = BarcodeService().download(
+    content, content_type, filename = BarcodeService().render_bytes(
         value=data["code"], type_name=data["type"], options=_options_from(data),
     )
     resp = HttpResponse(content, content_type=content_type)

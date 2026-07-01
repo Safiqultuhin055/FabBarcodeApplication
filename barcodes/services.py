@@ -1,21 +1,36 @@
-"""Barcode generation service — orchestrates validation, provider, history."""
+"""Barcode generation service — validation, native rendering, history.
+
+The image is rendered in-process by :mod:`barcodes.provider` and served from
+our OWN endpoint (``/api/barcode/image``). No external provider is involved.
+"""
 import logging
 import time
+from urllib.parse import urlencode
 
 from core.exceptions import ValidationError
 from core.utils import sanitize_text
 
-from .models import BarcodeHistory
-from .provider import PROVIDER_NAME, BarcodeOptions, TecItProvider
+from .provider import PROVIDER_NAME, BarcodeOptions, render
 from .repositories import BarcodeHistoryRepository
 from .types import resolve_type
 
 logger = logging.getLogger("barcode_cloud")
 
 
+def build_image_url(base_url: str, value: str, type_key: str, opts: BarcodeOptions) -> str:
+    """Absolute (or root-relative) URL to our own image endpoint."""
+    query = urlencode({
+        "code": value, "type": type_key, "scale": opts.scale, "rotation": opts.rotation,
+        "margin": opts.margin, "fg_color": opts.fg_color, "bg_color": opts.bg_color,
+        "font_size": opts.font_size, "show_text": str(opts.show_text).lower(),
+        "image_type": opts.image_type, "height": opts.height,
+    })
+    base = (base_url or "").rstrip("/")
+    return f"{base}/api/barcode/image?{query}"
+
+
 class BarcodeService:
-    def __init__(self, provider: TecItProvider | None = None):
-        self.provider = provider or TecItProvider()
+    def __init__(self):
         self.repo = BarcodeHistoryRepository()
 
     def generate(
@@ -27,6 +42,7 @@ class BarcodeService:
         user=None,
         api_key=None,
         client_ip=None,
+        base_url: str = "",
         persist: bool = True,
     ) -> dict:
         start = time.perf_counter()
@@ -42,7 +58,9 @@ class BarcodeService:
             )
 
         opts = options or BarcodeOptions()
-        image_url = self.provider.build_url(value, btype, opts)
+        # Validate by actually rendering once (raises ValidationError on bad data).
+        render(value, btype, opts)
+        image_url = build_image_url(base_url, value, btype.key, opts)
         elapsed = int((time.perf_counter() - start) * 1000)
 
         result = {
@@ -80,14 +98,18 @@ class BarcodeService:
 
         return result
 
-    def download(self, *, value: str, type_name: str, options: BarcodeOptions):
-        """Return (bytes, content_type, filename) for PNG/SVG download."""
+    def render_bytes(self, *, value: str, type_name: str, options: BarcodeOptions):
+        """Render image bytes. Returns (bytes, content_type, filename)."""
         value = sanitize_text(value, max_length=512)
+        if not value:
+            raise ValidationError("Barcode data is required.", code="empty_data")
         btype = resolve_type(type_name or "Code128")
         if btype is None:
             raise ValidationError(f"Unsupported barcode type: '{type_name}'.")
-        url = self.provider.build_url(value, btype, options)
-        content, content_type = self.provider.fetch_image(url)
-        ext = "svg" if options.image_type.lower() == "svg" else "png"
+        content, content_type, ext = render(value, btype, options)
         filename = f"{btype.key}_{value[:24]}.{ext}".replace("/", "_")
         return content, content_type, filename
+
+    # Backwards-compatible alias (was TEC-IT download).
+    def download(self, *, value: str, type_name: str, options: BarcodeOptions):
+        return self.render_bytes(value=value, type_name=type_name, options=options)

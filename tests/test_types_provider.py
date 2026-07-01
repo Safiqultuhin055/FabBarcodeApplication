@@ -1,12 +1,20 @@
-"""Unit tests: barcode type registry + TEC-IT provider URL building."""
-from urllib.parse import parse_qs, urlparse
+"""Unit tests: barcode type registry + native render engine."""
+import pytest
 
-from barcodes.provider import BarcodeOptions, TecItProvider
-from barcodes.types import resolve_type, type_keys
+from barcodes.provider import BarcodeOptions, render
+from barcodes.types import SUPPORTED_TYPES, resolve_type, type_keys
+
+SAMPLES = {
+    "Code128": "0102202600001", "Code39": "CODE39", "Code93": "CODE93",
+    "Code11": "1234567", "EAN13": "4006381333931", "EAN8": "96385074",
+    "UPC": "036000291452", "GS1-128": "00123456780000000001", "MSI": "1234567",
+    "Codabar": "A40156B", "QRCode": "https://dbl-digital.com",
+    "PDF417": "PDF417 Sample", "DataMatrix": "DataMatrix-123", "Aztec": "Aztec-123",
+}
 
 
 def test_resolve_known_type():
-    assert resolve_type("Code128").tecit_code == "Code128"
+    assert resolve_type("Code128").key == "Code128"
     assert resolve_type("code128").key == "Code128"  # case-insensitive
 
 
@@ -25,30 +33,31 @@ def test_type_keys_count():
     assert len(type_keys()) == 14
 
 
-def test_provider_url_contains_required_params():
-    p = TecItProvider(base_url="https://barcode.tec-it.com/barcode.ashx")
-    btype = resolve_type("Code128")
-    url = p.build_url("0102202600001", btype, BarcodeOptions(scale=3))
-    parsed = urlparse(url)
-    qs = parse_qs(parsed.query)
-    assert parsed.netloc == "barcode.tec-it.com"
-    assert qs["data"] == ["0102202600001"]
-    assert qs["code"] == ["Code128"]
-    assert qs["translate-esc"] == ["on"]
-    assert qs["dpi"] == ["288"]  # scale 3 * 96
+@pytest.mark.parametrize("t", [t.key for t in SUPPORTED_TYPES])
+def test_render_png_all_types(t):
+    content, mime, ext = render(SAMPLES[t], resolve_type(t), BarcodeOptions(image_type="png"))
+    assert mime == "image/png"
+    assert content[:8] == b"\x89PNG\r\n\x1a\n"
+    assert len(content) > 100
 
 
-def test_provider_color_cleaning_and_showtext():
-    p = TecItProvider()
-    btype = resolve_type("Code39")
-    opts = BarcodeOptions(fg_color="#112233", bg_color="ffffff", show_text=False)
-    params = p.build_params("ABC", btype, opts)
-    assert params["color"] == "112233"
-    assert params["hidehrt"] == "True"
+@pytest.mark.parametrize("t", [t.key for t in SUPPORTED_TYPES])
+def test_render_svg_all_types(t):
+    content, mime, ext = render(SAMPLES[t], resolve_type(t), BarcodeOptions(image_type="svg"))
+    assert mime == "image/svg+xml"
+    assert b"<svg" in content
 
 
-def test_provider_rotation_guard():
-    p = TecItProvider()
-    btype = resolve_type("Code128")
-    params = p.build_params("X", btype, BarcodeOptions(rotation=45))
-    assert params["rotation"] == 0  # invalid rotation falls back to 0
+def test_render_respects_rotation():
+    a, _, _ = render("HELLO", resolve_type("Code128"), BarcodeOptions(rotation=0))
+    b, _, _ = render("HELLO", resolve_type("Code128"), BarcodeOptions(rotation=90))
+    assert a != b  # rotated raster differs
+
+
+def test_render_invalid_data_raises():
+    from core.exceptions import ValidationError
+
+    with pytest.raises(ValidationError):
+        render("ABC", resolve_type("EAN13"), BarcodeOptions())  # EAN13 needs digits
+    with pytest.raises(ValidationError):
+        render("XYZ", resolve_type("MSI"), BarcodeOptions())    # MSI digits only

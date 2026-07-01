@@ -27,8 +27,11 @@ def test_generate_get(auth_client):
     assert data["success"] is True
     assert data["barcode"] == "0102202600001"
     assert data["type"] == "Code128"
-    assert data["provider"] == "TEC-IT"
-    assert data["image"].startswith("https://barcode.tec-it.com/barcode.ashx")
+    assert data["provider"] == "Barcode Cloud"        # our own engine
+    # image points to our own endpoint, not an external provider
+    assert "/api/barcode/image" in data["image"]
+    assert "tec-it" not in data["image"].lower()
+    assert "code=0102202600001" in data["image"]
     # History row recorded
     assert BarcodeHistory.objects.filter(value="0102202600001").exists()
 
@@ -43,8 +46,26 @@ def test_generate_post_with_options(auth_client):
     assert resp.status_code == 200
     data = resp.json()
     assert data["type"] == "QRCode"
-    assert "dpi=480" in data["image"]  # scale 5 * 96
-    assert "hidehrt=True" in data["image"]
+    assert "type=QRCode" in data["image"]
+    assert "scale=5" in data["image"]
+    assert "show_text=false" in data["image"]
+
+
+@pytest.mark.django_db
+def test_image_endpoint_public_png(api_client):
+    """The image URL is public and returns real PNG bytes."""
+    resp = api_client.get("/api/barcode/image?code=0102202600001&type=Code128&image_type=png")
+    assert resp.status_code == 200
+    assert resp["Content-Type"] == "image/png"
+    assert resp.content[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+@pytest.mark.django_db
+def test_image_endpoint_svg(api_client):
+    resp = api_client.get("/api/barcode/image?code=HELLO&type=QRCode&image_type=svg")
+    assert resp.status_code == 200
+    assert resp["Content-Type"] == "image/svg+xml"
+    assert b"<svg" in resp.content
 
 
 @pytest.mark.django_db

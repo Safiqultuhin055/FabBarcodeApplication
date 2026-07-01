@@ -36,8 +36,8 @@ class TecitHealthView(APIView):
     authentication_classes = []
     throttle_classes = []
 
-    @extend_schema(tags=["Health"], summary="TEC-IT provider status",
+    @extend_schema(tags=["Health"], summary="Barcode render engine status",
                    responses={200: OpenApiTypes.OBJECT})
     def get(self, request):
-        data = services.check_tecit()
+        data = services.check_engine()
         return Response({"success": data["status"] != "unhealthy", **data})

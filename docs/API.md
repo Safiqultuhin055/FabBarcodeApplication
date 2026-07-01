@@ -47,7 +47,7 @@ All errors share one shape:
 | 401 / 403 | auth / permission |
 | 404 | not found |
 | 429 | rate limited |
-| 502 | TEC-IT provider error |
+| 500 | render error (invalid data for symbology) |
 
 ---
 
@@ -58,19 +58,22 @@ All errors share one shape:
 |-------|------|---------|-------|
 | `code` | string | — | **required** — the data |
 | `type` | string | `Code128` | symbology key |
-| `scale` | int | `2` | 1–12 → dpi = scale×96 |
+| `scale` | int | `2` | 1–12 → px per module (1D) / cell size (2D) |
 | `rotation` | int | `0` | 0/90/180/270 |
 | `fg_color`/`bg_color` | hex | `000000`/`FFFFFF` | foreground/background |
-| `show_text` | bool | `true` | human-readable text |
-| `image_type` | enum | `png` | png/svg/gif/jpg |
+| `show_text` | bool | `true` | human-readable text (1D only) |
+| `image_type` | enum | `png` | png/svg/gif/jpg/bmp |
+
+Barcodes are rendered natively in-process (**no external provider**). The
+`image` field is a URL to our own public image endpoint.
 
 ```json
 {
   "success": true,
   "barcode": "0102202600001",
   "type": "Code128",
-  "provider": "TEC-IT",
-  "image": "https://barcode.tec-it.com/barcode.ashx?data=...&code=Code128&translate-esc=on&...",
+  "provider": "Barcode Cloud",
+  "image": "https://YOURHOST/api/barcode/image?code=0102202600001&type=Code128&...",
   "options": { "scale": 2, "rotation": 0, "...": "..." },
   "response_time_ms": 3
 }
@@ -78,6 +81,11 @@ All errors share one shape:
 
 ### Generate — `POST /api/barcode`
 Same fields as JSON body, plus `width`, `height`, `margin`, `font_size`.
+
+### Image — `GET /api/barcode/image`  *(public)*
+Same params as generate; returns the raw image bytes (`image/png`,
+`image/svg+xml`, …). Embeddable in `<img>` and shareable. This is the URL
+returned in the generate response.
 
 ### Supported types — `GET /api/barcode/types`  *(public)*
 Returns the 14 symbologies with `key`, `label`, `category`, `sample`.
@@ -108,15 +116,21 @@ Roles: `admin`, `developer`, `viewer`.
 ## Analytics — `/api/analytics/`
 | Endpoint | Returns |
 |----------|---------|
-| `summary` | widget counters (total/today/monthly calls, users, top type, avg ms, success rate) |
+| `summary` | widget counters + growth deltas (`today_growth`, `monthly_growth`) |
 | `breakdown` | top types, top consumers, success/failure split |
-| `timeseries?period=daily\|weekly\|monthly\|yearly` | labelled series |
+| `timeseries?period=daily\|weekly\|monthly\|yearly` | labelled series (served from persisted daily aggregates; `source` field = `aggregate`\|`live`) |
+| `hourly?days=7` | calls bucketed by hour-of-day over the window |
+| `export` | daily usage as a CSV download |
+
+> Usage is rolled up into `analytics_daily_usage` / `analytics_daily_type_usage`
+> — kept current by an `ApiLog` `post_save` signal and rebuildable via
+> `manage.py rollup_analytics` (schedule nightly for `distinct_users` accuracy).
 
 ## Logs — `/api/logs/` *(Developer/Admin)*
 `requests/` (all), `errors/` (status ≥ 400), `activity/` (audit timeline).
 
 ## Health — *(public)*
-`GET /api/health` · `GET /api/health/sql` · `GET /api/health/tecit`
+`GET /api/health` · `GET /api/health/sql` · `GET /api/health/tecit` (native render-engine self-test)
 
 ---
 

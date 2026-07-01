@@ -11,11 +11,22 @@ Stack decision: Original Prompt.txt specified FastAPI. User OVERRIDE =
 1. MISSION
 ----------------------------------------------------------
 Build a production-ready Enterprise "Barcode Cloud API" platform that
-acts as middleware between client apps and the TEC-IT Barcode Service
-(https://barcode.tec-it.com/barcode.ashx). Clients NEVER call TEC-IT
-directly — they call OUR API only. Provider logic stays server-side.
+generates barcodes with its OWN native Python engine (no external
+provider). Every symbology is encoded and rasterised in-process and
+served from our own server. Clients call OUR API only.
+
+  Engine (barcodes/provider.py):
+    1D  python-barcode  -> Code128/39, EAN13/8, UPC-A, GS1-128, Codabar
+        in-house        -> Code93, Code11, MSI
+    2D  qrcode          -> QRCode
+        ppf.datamatrix  -> DataMatrix
+        aztec_code_gen  -> Aztec
+        pdf417gen       -> PDF417
+  Output: PNG / SVG / GIF / JPG / BMP, streamed from /api/barcode/image.
 
 Sellable commercial quality. No placeholders. Every page functional.
+NOTE: originally prototyped against TEC-IT as an EXAMPLE only; the
+product ships its own generator — no third-party barcode service.
 
 ----------------------------------------------------------
 2. TECH STACK (Django mapping of the FastAPI spec)
@@ -30,7 +41,8 @@ Sellable commercial quality. No placeholders. Every page functional.
 - Microsoft SQL Server (mssql-django + pyodbc), LocalDB,
     Server=(localdb)\MSSQLLocalDB, Windows Auth, DB=BarcodeAPI,
     auto-create DB if missing. All config via .env.
-- requests/httpx         -> async TEC-IT calls + background tasks
+- python-barcode/qrcode/pdf417gen/ppf-datamatrix/aztec + Pillow -> native render
+- requests/httpx         -> health probes + integrations
 - Structured logging, exception middleware, CORS, rate limiting
 - Docker + docker-compose
 - Gunicorn/Waitress for prod; IIS + Windows deployment guides
@@ -52,17 +64,20 @@ Cross-cutting: core/middleware, core/utils, core/exceptions
 ----------------------------------------------------------
 4. API SURFACE
 ----------------------------------------------------------
-GET  /api/barcode?code=...&type=Code128   -> generate (api-key or JWT)
+GET  /api/barcode?code=...&type=Code128   -> generate JSON (api-key or JWT)
 POST /api/barcode                          -> generate (full options)
+GET  /api/barcode/image?code=...           -> rendered image bytes (public)
+GET  /api/barcode/download?code=...         -> image as file download
 GET  /api/barcode/types                    -> supported types
 GET  /api/health                           -> API health
 GET  /api/health/sql                       -> SQL Server health
-GET  /api/health/tecit                     -> TEC-IT status
+GET  /api/health/tecit                     -> render engine status (native)
 POST /api/auth/login   /api/auth/refresh   -> JWT
 CRUD /api/users  /api/apikeys
 GET  /api/analytics/*  /api/logs/*
 Response shape:
- { "success":true,"barcode":"...","type":"Code128","provider":"TEC-IT","image":"https://..." }
+ { "success":true,"barcode":"...","type":"Code128","provider":"Barcode Cloud",
+   "image":"https://YOURHOST/api/barcode/image?code=...&type=Code128" }
 
 ----------------------------------------------------------
 5. SUPPORTED BARCODE TYPES

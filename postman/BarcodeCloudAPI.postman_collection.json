@@ -95,6 +95,10 @@
           "request": {"method": "GET", "auth": {"type": "noauth"}, "url": {"raw": "{{baseUrl}}/api/barcode/types", "host": ["{{baseUrl}}"], "path": ["api", "barcode", "types"]}}
         },
         {
+          "name": "Image (public)",
+          "request": {"method": "GET", "auth": {"type": "noauth"}, "url": {"raw": "{{baseUrl}}/api/barcode/image?code=0102202600001&type=Code128&image_type=png", "host": ["{{baseUrl}}"], "path": ["api", "barcode", "image"], "query": [{"key": "code", "value": "0102202600001"}, {"key": "type", "value": "Code128"}, {"key": "image_type", "value": "png"}]}}
+        },
+        {
           "name": "Download PNG",
           "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/barcode/download?code=0102202600001&type=Code128&image_type=png", "host": ["{{baseUrl}}"], "path": ["api", "barcode", "download"], "query": [{"key": "code", "value": "0102202600001"}, {"key": "type", "value": "Code128"}, {"key": "image_type", "value": "png"}]}}
         },
@@ -124,7 +128,9 @@
       "item": [
         {"name": "Summary", "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/analytics/summary", "host": ["{{baseUrl}}"], "path": ["api", "analytics", "summary"]}}},
         {"name": "Breakdown", "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/analytics/breakdown", "host": ["{{baseUrl}}"], "path": ["api", "analytics", "breakdown"]}}},
-        {"name": "Timeseries", "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/analytics/timeseries?period=daily", "host": ["{{baseUrl}}"], "path": ["api", "analytics", "timeseries"], "query": [{"key": "period", "value": "daily"}]}}}
+        {"name": "Timeseries", "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/analytics/timeseries?period=daily", "host": ["{{baseUrl}}"], "path": ["api", "analytics", "timeseries"], "query": [{"key": "period", "value": "daily"}]}}},
+        {"name": "Hourly", "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/analytics/hourly?days=7", "host": ["{{baseUrl}}"], "path": ["api", "analytics", "hourly"], "query": [{"key": "days", "value": "7"}]}}},
+        {"name": "Export CSV", "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/analytics/export", "host": ["{{baseUrl}}"], "path": ["api", "analytics", "export"]}}}
       ]
     },
     {

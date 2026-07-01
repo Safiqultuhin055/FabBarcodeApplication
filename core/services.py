@@ -2,8 +2,6 @@
 import logging
 import time
 
-import requests
-from django.conf import settings
 from django.db import connection
 from django.utils import timezone
 
@@ -32,27 +30,27 @@ def check_sql() -> dict:
         return {"component": "sql_server", "status": "unhealthy", "detail": str(exc)}
 
 
-def check_tecit() -> dict:
-    """Probe the TEC-IT provider with a minimal barcode request."""
+def check_engine() -> dict:
+    """Render a throwaway barcode to confirm the native engine is healthy."""
     start = time.perf_counter()
-    url = settings.TECIT_BASE_URL
     try:
-        resp = requests.get(
-            url,
-            params={"data": "1", "code": "Code128", "translate-esc": "on"},
-            timeout=settings.TECIT_TIMEOUT,
-        )
+        from barcodes.provider import selftest_ok
+
+        selftest_ok()
         latency = round((time.perf_counter() - start) * 1000, 1)
-        ok = resp.status_code == 200 and resp.headers.get("Content-Type", "").startswith("image")
         return {
-            "component": "tecit",
-            "status": "healthy" if ok else "degraded",
-            "http_status": resp.status_code,
+            "component": "render_engine",
+            "status": "healthy",
+            "provider": "Barcode Cloud (native)",
             "latency_ms": latency,
         }
-    except requests.RequestException as exc:
-        logger.warning("TEC-IT health check failed: %s", exc)
-        return {"component": "tecit", "status": "unhealthy", "detail": str(exc)}
+    except Exception as exc:  # pragma: no cover - defensive
+        logger.error("Render engine health check failed: %s", exc)
+        return {"component": "render_engine", "status": "unhealthy", "detail": str(exc)}
+
+
+# Backwards-compatible alias for the /api/health/tecit route.
+check_tecit = check_engine
 
 
 def check_server() -> dict:
@@ -66,7 +64,7 @@ def check_server() -> dict:
 
 
 def full_health() -> dict:
-    components = [check_server(), check_sql(), check_tecit()]
+    components = [check_server(), check_sql(), check_engine()]
     overall = "healthy"
     for c in components:
         if c["status"] == "unhealthy":
