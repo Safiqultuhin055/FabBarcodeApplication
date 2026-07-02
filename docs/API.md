@@ -99,6 +99,46 @@ Paginated list. Filter `?type=Code128`. Admins see all; others see their own.
 
 ---
 
+## QR Codes — `/api/qr/`
+Typed QR payloads (URL, Wi-Fi, vCard, …) rendered natively with rich styling.
+
+### Content types — `GET /api/qr/types`  *(public)*
+Returns 17 types across categories, each with `icon`, `color`, `category`,
+and field specs:
+- **Basic**: `url`, `text`, `email`, `phone`, `sms`, `wifi`, `geo`, `event`
+- **Contact**: `vcard`
+- **Social**: `whatsapp`, `youtube`, `instagram`, `facebook`, `telegram`,
+  `linkedin`, `twitter`, `appstore`
+
+### Generate — `POST /api/qr`
+Body: `type` + that type's flat fields + styling. Styling:
+| Field | Default | Notes |
+|-------|---------|-------|
+| `ecc` | `M` | L/M/Q/H (auto-H with a logo) |
+| `scale` | `8` | 1–40 px per module |
+| `border` | `4` | quiet-zone modules |
+| `fg_color`/`bg_color`/`gradient_color` | hex | colours |
+| `module_style` | `square` | square/rounded/dots/gapped/vbars/hbars |
+| `gradient` | `none` | none/radial/horizontal/vertical/square |
+| `image_type` | `png` | png/svg/gif/jpg/bmp |
+
+```json
+{ "success": true, "type": "wifi", "content": "WIFI:T:WPA;S:...;;",
+  "provider": "Barcode Cloud",
+  "image": "https://YOURHOST/api/qr/image?type=wifi&ssid=...&...",
+  "options": { "...": "..." }, "response_time_ms": 4 }
+```
+
+### Image — `GET /api/qr/image`  *(public)*
+Same params as generate; returns the image bytes (no logo). Embeddable/shareable.
+
+### Render with logo — `POST /api/qr/render`  *(multipart)*
+Same fields + optional `logo` file → image bytes with a centre logo.
+
+### Download — `GET /api/qr/download` · History — `GET /api/qr/history/`
+
+---
+
 ## Users — `/api/users/` *(Admin only)*
 Standard REST CRUD. Create body:
 ```json

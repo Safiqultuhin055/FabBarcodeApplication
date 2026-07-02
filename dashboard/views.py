@@ -80,6 +80,26 @@ def generate(request):
 
 
 @login_required
+def qr(request):
+    return render(request, "dashboard/qr.html", {"active_nav": "qr"})
+
+
+@login_required
+def qr_playground(request):
+    return render(request, "dashboard/qr_playground.html", {"active_nav": "qr_playground"})
+
+
+@login_required
+def qr_history(request):
+    return render(request, "dashboard/qr_history.html", {"active_nav": "qr_history"})
+
+
+@login_required
+def qr_analytics(request):
+    return render(request, "dashboard/qr_analytics.html", {"active_nav": "qr_analytics"})
+
+
+@login_required
 def history(request):
     return render(request, "dashboard/history.html", {"active_nav": "history"})
 

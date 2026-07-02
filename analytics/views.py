@@ -71,6 +71,29 @@ class HourlyView(APIView):
         return Response({"success": True, **AnalyticsService().hourly_distribution(days)})
 
 
+@extend_schema(tags=["Analytics"], summary="QR analytics summary + breakdowns",
+               responses={200: OpenApiTypes.OBJECT})
+class QRSummaryView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        return Response({"success": True, **AnalyticsService().qr_summary()})
+
+
+@extend_schema(
+    tags=["Analytics"], summary="QR generation time series",
+    parameters=[OpenApiParameter("period", str,
+                description="daily | weekly | monthly | yearly")],
+    responses={200: OpenApiTypes.OBJECT},
+)
+class QRTimeseriesView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        period = request.query_params.get("period", "daily")
+        return Response({"success": True, **AnalyticsService().qr_timeseries(period)})
+
+
 class _Echo:
     """csv.writer target that returns rows instead of writing to a buffer."""
 

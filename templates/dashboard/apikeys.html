@@ -4,66 +4,122 @@
 {% block crumb %}API Keys{% endblock %}
 
 {% block content %}
+<style>
+  .key-code{font-family:"Cascadia Code",Consolas,monospace;font-size:.82rem;color:var(--bc-primary);
+    background:color-mix(in srgb,var(--bc-primary) 10%,transparent);padding:3px 9px;border-radius:7px;}
+  .owner-chip{display:inline-flex;align-items:center;gap:7px;}
+  .owner-chip .av{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:.7rem;font-weight:700;
+    background:linear-gradient(135deg,#2563eb,#7c3aed);}
+  .keys-search{display:flex;align-items:center;gap:8px;background:var(--bc-surface-2);border:1px solid var(--bc-border);
+    border-radius:10px;padding:6px 11px;max-width:240px;}
+  .keys-search input{flex:1;border:0;outline:0;background:transparent;color:var(--bc-text);font-size:.85rem;}
+  .empty-state{text-align:center;padding:44px 16px;color:var(--bc-muted);}
+  .empty-state .bi{font-size:2.4rem;opacity:.5;}
+  .row-act{width:34px;height:34px;padding:0;display:inline-grid;place-items:center;}
+</style>
+
+<div class="row g-3 mb-1" id="stats"></div>
+
 <div class="card-glass">
-  <div class="d-flex align-items-center mb-3">
-    <div class="section-title me-auto">Your API Keys</div>
+  <div class="d-flex align-items-center flex-wrap gap-2 mb-3">
+    <div class="section-title me-auto"><i class="bi bi-key-fill me-1"></i> Your API Keys</div>
+    <div class="keys-search"><i class="bi bi-search"></i><input id="search" placeholder="Search keys…"></div>
     <button class="btn btn-primary btn-sm" id="addBtn"><i class="bi bi-plus-lg"></i> Create Key</button>
   </div>
   <div class="table-responsive">
     <table class="table table-hover align-middle">
-      <thead><tr><th>Name</th><th>Key</th><th>Owner</th><th>Requests</th><th>Status</th><th>Created</th><th></th></tr></thead>
+      <thead><tr><th>Name</th><th>Key</th><th>Owner</th><th>Requests</th><th>Status</th><th>Created</th><th class="text-end">Actions</th></tr></thead>
       <tbody id="rows"><tr><td colspan="7" class="text-center py-4"><span class="spinner"></span></td></tr></tbody>
     </table>
   </div>
 </div>
 
 <div class="modal fade" id="createModal" tabindex="-1"><div class="modal-dialog"><div class="modal-content card-glass">
-  <div class="modal-header border-0"><h5 class="modal-title">Create API Key</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-header border-0"><h5 class="modal-title"><i class="bi bi-key me-1"></i> Create API Key</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
   <div class="modal-body">
     <div id="createForm">
       <div class="mb-2"><label class="form-label">Name</label><input class="form-control" id="k_name" placeholder="My App Key"></div>
-      <div class="mb-2"><label class="form-label">Rate limit (per minute)</label><input type="number" class="form-control" id="k_rate" value="1000"></div>
+      <div class="mb-2"><label class="form-label">Rate limit (requests / minute)</label><input type="number" class="form-control" id="k_rate" value="1000"></div>
+      <div class="muted small"><i class="bi bi-info-circle me-1"></i>The full key is shown only once, right after creation.</div>
     </div>
     <div id="revealBox" class="d-none">
-      <div class="alert alert-warning small mb-2"><i class="bi bi-exclamation-triangle me-1"></i> Copy this key now — it will not be shown again.</div>
-      <div class="input-group input-group-sm"><input class="form-control" id="rawKey" readonly><button class="btn btn-soft" id="copyRaw"><i class="bi bi-clipboard"></i></button></div>
+      <div class="alert alert-warning small mb-2"><i class="bi bi-exclamation-triangle me-1"></i> Copy this key now — it will <b>not</b> be shown again.</div>
+      <div class="input-group input-group-sm"><input class="form-control key-code" id="rawKey" readonly style="color:var(--bc-text)"><button class="btn btn-primary" id="copyRaw"><i class="bi bi-clipboard"></i> Copy</button></div>
     </div>
   </div>
   <div class="modal-footer border-0">
     <button class="btn btn-soft" data-bs-dismiss="modal" id="closeBtn">Cancel</button>
-    <button class="btn btn-primary" id="createBtn">Create</button>
+    <button class="btn btn-primary" id="createBtn"><i class="bi bi-plus-lg me-1"></i>Create</button>
   </div>
 </div></div></div>
 {% endblock %}
 
 {% block extra_js %}
 <script>
-let modal;
-async function load() {
+let modal, ALL = [];
+const RAW = {};   // id -> raw key (only for keys created this session)
+
+function statCard(label, value, icon, grad){
+  return `<div class="col-6 col-xl-3"><div class="card-glass stat-card">
+    <span class="ico ${grad}"><i class="bi bi-${icon}"></i></span>
+    <span class="label">${label}</span><span class="value">${value}</span></div></div>`;
+}
+
+function renderStats(){
+  const total = ALL.length, active = ALL.filter(k=>k.is_active).length;
+  const reqs = ALL.reduce((s,k)=>s+(k.request_count||0),0);
+  document.getElementById("stats").innerHTML =
+    statCard("Total Keys", total, "key-fill", "g-blue") +
+    statCard("Active", active, "check2-circle", "g-green") +
+    statCard("Revoked", total-active, "slash-circle", "g-pink") +
+    statCard("Total Requests", UI.fmtNum(reqs), "broadcast", "g-violet");
+}
+
+function initials(name){ return (name||"?").slice(0,2).toUpperCase(); }
+
+function renderRows(list){
+  document.getElementById("rows").innerHTML = list.length ? list.map(k => `
+    <tr>
+      <td class="fw-semibold">${UI.escapeHtml(k.name)}</td>
+      <td><span class="key-code">${UI.escapeHtml(k.masked)}</span>
+        <button class="btn btn-soft btn-sm row-act ms-1" title="Copy key" onclick="copyKey(${k.id})"><i class="bi bi-clipboard"></i></button></td>
+      <td><span class="owner-chip"><span class="av">${initials(k.owner_username)}</span>${UI.escapeHtml(k.owner_username)}</span></td>
+      <td>${UI.fmtNum(k.request_count)}</td>
+      <td>${k.is_active?'<span class="health-pill h-ok"><i class="bi bi-dot"></i>active</span>':'<span class="health-pill h-bad"><i class="bi bi-dot"></i>revoked</span>'}</td>
+      <td class="muted small">${UI.fmtDate(k.created_at)}</td>
+      <td class="text-end">
+        ${k.is_active?`<button class="btn btn-soft btn-sm row-act text-warning" title="Revoke" onclick="revoke(${k.id})"><i class="bi bi-slash-circle"></i></button>`:""}
+        <button class="btn btn-soft btn-sm row-act text-danger" title="Delete" onclick="del(${k.id})"><i class="bi bi-trash"></i></button>
+      </td>
+    </tr>`).join("") : `<tr><td colspan="7"><div class="empty-state"><i class="bi bi-key"></i><div class="mt-2">No API keys yet</div>
+      <button class="btn btn-primary btn-sm mt-3" onclick="document.getElementById('addBtn').click()"><i class="bi bi-plus-lg"></i> Create your first key</button></div></td></tr>`;
+}
+
+async function load(){
   try {
     const d = await API.get("/api/apikeys/");
-    const rows = d.results || d;
-    document.getElementById("rows").innerHTML = rows.length ? rows.map(k => `
-      <tr>
-        <td class="fw-semibold">${UI.escapeHtml(k.name)}</td>
-        <td><code>${k.masked}</code></td>
-        <td>${UI.escapeHtml(k.owner_username)}</td>
-        <td>${UI.fmtNum(k.request_count)}</td>
-        <td>${k.is_active?'<span class="health-pill h-ok">active</span>':'<span class="health-pill h-bad">revoked</span>'}</td>
-        <td class="muted small">${UI.fmtDate(k.created_at)}</td>
-        <td class="text-end">
-          ${k.is_active?`<button class="btn btn-soft btn-sm text-warning" onclick="revoke(${k.id})"><i class="bi bi-slash-circle"></i></button>`:""}
-          <button class="btn btn-soft btn-sm text-danger" onclick="del(${k.id})"><i class="bi bi-trash"></i></button>
-        </td>
-      </tr>`).join("") : `<tr><td colspan="7" class="text-center py-4 muted">No API keys yet</td></tr>`;
+    ALL = d.results || d;
+    renderStats(); renderRows(ALL);
   } catch(e){ UI.toast(e.message,"error"); }
 }
+
+window.copyKey = function(id){
+  if (RAW[id]) return UI.copy(RAW[id], "Full API key copied");
+  const k = ALL.find(x=>x.id===id);
+  UI.copy(k.masked, "Prefix copied — full key is shown only once at creation");
+};
+
+document.getElementById("search").addEventListener("input", e => {
+  const q = e.target.value.toLowerCase().trim();
+  renderRows(ALL.filter(k => !q || k.name.toLowerCase().includes(q) || (k.masked||"").toLowerCase().includes(q)));
+});
 
 document.getElementById("addBtn").addEventListener("click", () => {
   if(!modal) modal = new bootstrap.Modal(document.getElementById("createModal"));
   document.getElementById("createForm").classList.remove("d-none");
   document.getElementById("revealBox").classList.add("d-none");
   document.getElementById("createBtn").classList.remove("d-none");
+  document.getElementById("closeBtn").textContent = "Cancel";
   document.getElementById("k_name").value=""; document.getElementById("k_rate").value=1000;
   modal.show();
 });
@@ -71,16 +127,19 @@ document.getElementById("addBtn").addEventListener("click", () => {
 document.getElementById("createBtn").addEventListener("click", async () => {
   try {
     const d = await API.post("/api/apikeys/", { name: document.getElementById("k_name").value || "API Key", rate_limit_per_min: +document.getElementById("k_rate").value });
-    document.getElementById("rawKey").value = d.apikey.key;
+    const raw = d.apikey.key;
+    if (d.apikey.id) RAW[d.apikey.id] = raw;
+    document.getElementById("rawKey").value = raw;
     document.getElementById("createForm").classList.add("d-none");
     document.getElementById("revealBox").classList.remove("d-none");
     document.getElementById("createBtn").classList.add("d-none");
+    document.getElementById("closeBtn").textContent = "Done";
     UI.toast("API key created","success"); load();
   } catch(e){ UI.toast(e.message,"error"); }
 });
 document.getElementById("copyRaw").addEventListener("click", () => UI.copy(document.getElementById("rawKey").value,"Key copied"));
 
-window.revoke = async function(id){ if(!confirm("Revoke this key?"))return; try{ await API.post("/api/apikeys/"+id+"/revoke/"); UI.toast("Revoked","success"); load(); }catch(e){UI.toast(e.message,"error");} };
+window.revoke = async function(id){ if(!confirm("Revoke this key? Apps using it will stop working."))return; try{ await API.post("/api/apikeys/"+id+"/revoke/"); UI.toast("Revoked","success"); load(); }catch(e){UI.toast(e.message,"error");} };
 window.del = async function(id){ if(!confirm("Delete this key permanently?"))return; try{ await API.del("/api/apikeys/"+id+"/"); UI.toast("Deleted","success"); load(); }catch(e){UI.toast(e.message,"error");} };
 
 load();

@@ -1,0 +1,325 @@
+{% extends "partials/base.html" %}
+{% block page_title %}QR Studio{% endblock %}
+{% block heading %}QR Studio{% endblock %}
+{% block crumb %}QR Code{% endblock %}
+
+{% block content %}
+<style>
+  /* ---- Hero ---- */
+  .qr-hero{position:relative;overflow:hidden;border-radius:20px;padding:26px 28px;margin-bottom:18px;color:#fff;
+    background:linear-gradient(120deg,#2563eb,#7c3aed 55%,#db2777);box-shadow:var(--bc-shadow);}
+  .qr-hero::after{content:"";position:absolute;right:-40px;top:-40px;width:220px;height:220px;border-radius:50%;
+    background:rgba(255,255,255,.12);}
+  .qr-hero h2{font-weight:800;letter-spacing:-.5px;margin:0 0 4px;font-size:1.5rem;}
+  .qr-hero p{margin:0;opacity:.9;font-size:.9rem;}
+  .qr-hero .badges{margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;}
+  .qr-hero .badges span{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.25);
+    padding:4px 11px;border-radius:999px;font-size:.75rem;font-weight:600;}
+
+  /* ---- Type picker ---- */
+  .type-search{display:flex;align-items:center;gap:10px;background:var(--bc-surface-2);border:1px solid var(--bc-border);
+    border-radius:12px;padding:9px 14px;margin-bottom:14px;}
+  .type-search input{flex:1;border:0;outline:0;background:transparent;color:var(--bc-text);font-size:.9rem;}
+  .type-search .bi{color:var(--bc-muted);}
+  .cat-title{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--bc-muted);
+    font-weight:700;margin:14px 2px 8px;}
+  .type-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;}
+  .type-card{display:flex;flex-direction:column;align-items:center;gap:9px;padding:16px 10px;cursor:pointer;
+    background:var(--bc-surface);border:1.5px solid var(--bc-border);border-radius:15px;transition:.16s;text-align:center;}
+  .type-card:hover{transform:translateY(-3px);border-color:var(--c);box-shadow:0 10px 24px rgba(16,24,40,.10);}
+  .type-card.active{border-color:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 22%,transparent);}
+  .tc-icon{width:46px;height:46px;border-radius:13px;display:grid;place-items:center;font-size:1.35rem;
+    background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--c);transition:.16s;}
+  .type-card:hover .tc-icon{background:color-mix(in srgb,var(--c) 26%,transparent);}
+  .type-card.active .tc-icon{background:var(--c);color:#fff;box-shadow:0 6px 16px color-mix(in srgb,var(--c) 45%,transparent);}
+  .tc-label{font-size:.8rem;font-weight:600;line-height:1.15;}
+
+  /* ---- Dark-mode polish ---- */
+  [data-theme="dark"] .type-card{
+    background:linear-gradient(160deg,#161f34,#111829);border-color:#273350;}
+  [data-theme="dark"] .type-card:hover{
+    background:linear-gradient(160deg,#1b2740,#141c30);
+    border-color:var(--c);
+    box-shadow:0 12px 28px rgba(0,0,0,.45),0 0 0 1px color-mix(in srgb,var(--c) 40%,transparent);}
+  [data-theme="dark"] .type-card.active{
+    background:linear-gradient(160deg,color-mix(in srgb,var(--c) 22%,#141c30),#121a2c);
+    box-shadow:0 0 0 1.5px var(--c),0 10px 30px color-mix(in srgb,var(--c) 30%,transparent);}
+  [data-theme="dark"] .tc-icon{
+    background:color-mix(in srgb,var(--c) 30%,#0d1526);
+    box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 45%,transparent);}
+  [data-theme="dark"] .type-card:hover .tc-icon{background:color-mix(in srgb,var(--c) 42%,#0d1526);}
+  [data-theme="dark"] .tc-label{color:#dbe4f5;}
+  [data-theme="dark"] .cat-title{color:#8ea3cf;}
+  [data-theme="dark"] .type-search{background:#0f1626;border-color:#273350;}
+  [data-theme="dark"] .qr-stage{
+    background:radial-gradient(120% 120% at 50% 0%,#1b2540,#0c1322 72%);
+    border-color:#273350;box-shadow:inset 0 1px 0 rgba(255,255,255,.05);}
+  [data-theme="dark"] .qr-card-img{box-shadow:0 14px 44px rgba(0,0,0,.55);}
+  [data-theme="dark"] .style-opt.active{background:color-mix(in srgb,var(--bc-primary) 18%,transparent);}
+
+  /* ---- Preview ---- */
+  .qr-preview-wrap{position:sticky;top:80px;}
+  .qr-stage{background:conic-gradient(from 45deg,#f8fafc,#eef2ff,#f8fafc);border-radius:18px;padding:26px;
+    display:grid;place-items:center;min-height:320px;border:1px solid var(--bc-border);}
+  [data-theme="dark"] .qr-stage{background:linear-gradient(135deg,#0f1626,#131a2d);}
+  .qr-card-img{background:#fff;border-radius:16px;padding:18px;box-shadow:0 12px 40px rgba(16,24,40,.18);}
+  .qr-card-img img{display:block;max-width:100%;width:230px;height:auto;image-rendering:crisp-edges;}
+  .swatch{width:100%;height:40px;padding:3px;border-radius:10px;border:1px solid var(--bc-border);background:var(--bc-surface-2);cursor:pointer;}
+  .style-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+  .style-opt{padding:9px;border-radius:10px;border:1px solid var(--bc-border);background:var(--bc-surface-2);
+    text-align:center;font-size:.74rem;cursor:pointer;font-weight:600;transition:.15s;}
+  .style-opt.active{border-color:var(--bc-primary);color:var(--bc-primary);box-shadow:0 0 0 3px rgba(37,99,235,.12);}
+</style>
+
+<div class="qr-hero">
+  <h2><i class="bi bi-qr-code me-2"></i>QR Studio</h2>
+  <p>Create dynamic-looking, branded QR codes for any content — links, Wi-Fi, contacts, socials & more.</p>
+  <div class="badges">
+    <span><i class="bi bi-palette me-1"></i>Gradients & styles</span>
+    <span><i class="bi bi-image me-1"></i>Center logo</span>
+    <span><i class="bi bi-download me-1"></i>PNG / SVG</span>
+    <span><i class="bi bi-shield-check me-1"></i>Native engine</span>
+  </div>
+</div>
+
+<div class="card-glass mb-3">
+  <div class="section-title mb-2"><i class="bi bi-grid-3x3-gap me-1"></i> Choose QR Type</div>
+  <div class="type-search"><i class="bi bi-search"></i><input id="typeSearch" placeholder="Search type… (url, wifi, vcard, instagram)"></div>
+  <div id="typeGridHost"><span class="spinner"></span></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card-glass mb-3">
+      <div class="section-title mb-3"><i class="bi bi-pencil-square me-1"></i> <span id="typeLabel">Details</span></div>
+      <div id="qrFields"></div>
+    </div>
+
+    <div class="card-glass">
+      <div class="section-title mb-3"><i class="bi bi-palette me-1"></i> Design</div>
+      <div class="row g-2">
+        <div class="col-4"><label class="form-label">Foreground</label><input type="color" class="swatch" id="s_fg" value="#000000"></div>
+        <div class="col-4"><label class="form-label">Background</label><input type="color" class="swatch" id="s_bg" value="#ffffff"></div>
+        <div class="col-4"><label class="form-label">Gradient 2nd</label><input type="color" class="swatch" id="s_gc" value="#7c3aed"></div>
+      </div>
+      <div class="row g-2 mt-1">
+        <div class="col-6">
+          <label class="form-label">Gradient</label>
+          <select class="form-select" id="s_gradient">
+            <option value="none">None</option><option value="radial">Radial</option>
+            <option value="horizontal">Horizontal</option><option value="vertical">Vertical</option>
+            <option value="square">Square</option>
+          </select>
+        </div>
+        <div class="col-6">
+          <label class="form-label">Error correction</label>
+          <select class="form-select" id="s_ecc"><option>L</option><option selected>M</option><option>Q</option><option>H</option></select>
+        </div>
+      </div>
+      <label class="form-label mt-2">Module style</label>
+      <div class="style-grid" id="styleGrid">
+        <div class="style-opt active" data-v="square">Square</div>
+        <div class="style-opt" data-v="rounded">Rounded</div>
+        <div class="style-opt" data-v="dots">Dots</div>
+        <div class="style-opt" data-v="gapped">Gapped</div>
+        <div class="style-opt" data-v="vbars">V-Bars</div>
+        <div class="style-opt" data-v="hbars">H-Bars</div>
+      </div>
+      <div class="row g-2 mt-1 align-items-end">
+        <div class="col-4"><label class="form-label">Scale</label><input type="number" class="form-control" id="s_scale" value="8" min="1" max="40"></div>
+        <div class="col-4"><label class="form-label">Quiet zone</label><input type="number" class="form-control" id="s_border" value="4" min="0" max="20"></div>
+        <div class="col-4">
+          <label class="form-label">Format</label>
+          <select class="form-select" id="s_img"><option value="png">PNG</option><option value="svg">SVG</option><option value="jpg">JPG</option></select>
+        </div>
+      </div>
+      <label class="form-label mt-2">Center logo (PNG/JPG, optional)</label>
+      <div class="input-group input-group-sm">
+        <input type="file" class="form-control" id="s_logo" accept="image/png,image/jpeg">
+        <button class="btn btn-soft" id="clearLogo" type="button"><i class="bi bi-x"></i></button>
+      </div>
+      <div class="muted small mt-1">Logo forces ECC=H. Logo/style apply to PNG (SVG = plain colour).</div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="qr-preview-wrap">
+      <div class="card-glass mb-3">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+          <div class="section-title"><i class="bi bi-eye me-1"></i> Live Preview</div>
+          <span class="muted small" id="qrStatus"></span>
+        </div>
+        <div class="qr-stage"><div class="qr-card-img" id="qrPreview"><span class="muted">QR preview</span></div></div>
+        <div class="d-flex flex-wrap gap-2 mt-3">
+          <button class="btn btn-primary btn-sm" id="btnGen"><i class="bi bi-magic"></i> Generate</button>
+          <button class="btn btn-soft btn-sm" id="btnPng"><i class="bi bi-download"></i> PNG</button>
+          <button class="btn btn-soft btn-sm" id="btnSvg"><i class="bi bi-download"></i> SVG</button>
+          <button class="btn btn-soft btn-sm" id="btnCopyImg"><i class="bi bi-clipboard"></i> Copy Image URL</button>
+        </div>
+      </div>
+      <div class="card-glass">
+        <div class="section-title mb-2">Encoded content</div>
+        <textarea class="form-control" id="qrContent" rows="2" readonly></textarea>
+        <label class="form-label mt-2">Shareable image URL</label>
+        <div class="input-group input-group-sm">
+          <input class="form-control" id="qrImgUrl" readonly>
+          <button class="btn btn-soft" id="copyUrl2"><i class="bi bi-clipboard"></i></button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let TYPES = [], current = null, debounceId = null;
+function el(id){ return document.getElementById(id); }
+
+async function loadTypes(){
+  const d = await API.get("/api/qr/types");
+  TYPES = d.types;
+  renderGrid("");
+  el("typeSearch").addEventListener("input", e => renderGrid(e.target.value));
+  selectType(TYPES[0].key);
+}
+
+function renderGrid(q){
+  q = (q || "").toLowerCase().trim();
+  const list = TYPES.filter(t => !q || t.label.toLowerCase().includes(q) || t.key.includes(q));
+  const cats = {};
+  list.forEach(t => (cats[t.category] = cats[t.category] || []).push(t));
+  const order = ["Basic", "Contact", "Social"];
+  let html = "";
+  order.filter(c => cats[c]).forEach(cat => {
+    html += `<div class="cat-title">${cat}</div><div class="type-grid">`;
+    html += cats[cat].map(t =>
+      `<button type="button" class="type-card ${current && current.key===t.key?'active':''}" data-k="${t.key}" style="--c:${t.color}">
+         <span class="tc-icon"><i class="bi bi-${t.icon}"></i></span>
+         <span class="tc-label">${t.label}</span></button>`).join("");
+    html += `</div>`;
+  });
+  el("typeGridHost").innerHTML = html || `<div class="muted p-2">No matching type.</div>`;
+  el("typeGridHost").querySelectorAll(".type-card").forEach(c =>
+    c.addEventListener("click", () => selectType(c.dataset.k)));
+}
+
+function selectType(key){
+  current = TYPES.find(t => t.key === key);
+  el("typeGridHost").querySelectorAll(".type-card").forEach(c => c.classList.toggle("active", c.dataset.k === key));
+  el("typeLabel").textContent = current.label;
+  el("qrFields").innerHTML = current.fields.map(fieldHtml).join("");
+  el("qrFields").querySelectorAll("input,textarea,select").forEach(i => i.addEventListener("input", schedule));
+  seedDefaults(key);
+  schedule();
+}
+
+function fieldHtml(f){
+  const id = "fld_" + f.name;
+  const req = f.required ? " <span class='text-danger'>*</span>" : "";
+  if (f.type === "textarea"){
+    const rows = f.name === "text" ? 8 : 4;
+    return `<div class="mb-2"><label class="form-label">${f.label}${req}</label><textarea class="form-control" id="${id}" rows="${rows}" style="resize:vertical" placeholder="${f.placeholder||''}"></textarea></div>`;
+  }
+  if (f.type === "select")
+    return `<div class="mb-2"><label class="form-label">${f.label}${req}</label><select class="form-select" id="${id}">${(f.options||[]).map(o=>`<option>${o}</option>`).join("")}</select></div>`;
+  if (f.type === "checkbox")
+    return `<div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" id="${id}"><label class="form-check-label small" for="${id}">${f.label}</label></div>`;
+  const t = ({url:"url",email:"email",tel:"tel",number:"number",password:"password"})[f.type] || "text";
+  return `<div class="mb-2"><label class="form-label">${f.label}${req}</label><input type="${t}" class="form-control" id="${id}" placeholder="${f.placeholder||''}"></div>`;
+}
+
+function seedDefaults(key){
+  const seed = { url:{url:"https://dbl-digital.com"}, text:{text:"Hello from Barcode Cloud"},
+    wifi:{ssid:"MyWiFi",password:"secret123"}, geo:{lat:"23.8103",lng:"90.4125"},
+    phone:{phone:"+8801700000000"}, email:{to:"hello@dbl-digital.com"},
+    whatsapp:{phone:"8801700000000"}, instagram:{username:"dbldigital"},
+    telegram:{username:"dbldigital"}, twitter:{username:"dbldigital"},
+    youtube:{url:"https://youtube.com/@dbldigital"}, facebook:{url:"https://facebook.com/dbldigital"},
+    linkedin:{url:"https://linkedin.com/company/dbldigital"}, appstore:{url:"https://apps.apple.com/app/id000000"},
+    vcard:{first_name:"John",last_name:"Doe",phone:"+8801700000000",email:"john@dbl-digital.com"} }[key];
+  if (seed) for (const k in seed){ const e = el("fld_"+k); if (e && !e.value) e.value = seed[k]; }
+}
+
+function payload(){
+  const p = { type: current.key,
+    ecc: el("s_ecc").value, scale: +el("s_scale").value, border: +el("s_border").value,
+    fg_color: el("s_fg").value.replace("#",""), bg_color: el("s_bg").value.replace("#",""),
+    gradient_color: el("s_gc").value.replace("#",""),
+    module_style: document.querySelector("#styleGrid .active").dataset.v,
+    gradient: el("s_gradient").value, image_type: el("s_img").value };
+  current.fields.forEach(f => {
+    const e = el("fld_"+f.name); if (!e) return;
+    p[f.name] = f.type === "checkbox" ? (e.checked ? "true" : "") : e.value;
+  });
+  return p;
+}
+
+function schedule(){ clearTimeout(debounceId); debounceId = setTimeout(generate, 350); }
+
+async function generate(){
+  const p = payload();
+  const req = current.fields.filter(f => f.required && !String(p[f.name]||"").trim());
+  if (req.length){ el("qrStatus").textContent = "Fill: " + req.map(f=>f.label).join(", "); return; }
+  el("qrStatus").textContent = "Rendering…";
+  try {
+    const data = await API.post("/api/qr", p);
+    el("qrContent").value = data.content;
+    el("qrImgUrl").value = data.image;
+    window._qrImage = data.image;
+    const logo = el("s_logo").files[0];
+    const src = logo ? await renderWithLogo(p, logo) : data.image;
+    el("qrPreview").innerHTML = `<img src="${src}" alt="qr">`;
+    el("qrStatus").textContent = "Ready · " + data.type_label;
+  } catch (e){ el("qrStatus").textContent = ""; UI.toast(e.message, "error"); }
+}
+
+async function renderWithLogo(p, logo){
+  const token = await API.token();
+  const fd = new FormData();
+  Object.entries(p).forEach(([k,v]) => fd.append(k, v));
+  fd.append("logo", logo);
+  const res = await fetch("/api/qr/render", { method:"POST", headers:{ Authorization:"Bearer "+token }, body: fd });
+  if (!res.ok) throw new Error("Logo render failed ("+res.status+")");
+  return URL.createObjectURL(await res.blob());
+}
+
+async function download(kind){
+  const p = payload(); p.image_type = kind;
+  const logo = el("s_logo").files[0];
+  UI.loading(true);
+  try {
+    let blob;
+    if (logo && kind !== "svg") {
+      const token = await API.token();
+      const fd = new FormData(); Object.entries(p).forEach(([k,v])=>fd.append(k,v)); fd.append("logo", logo);
+      const r = await fetch("/api/qr/render", { method:"POST", headers:{Authorization:"Bearer "+token}, body: fd });
+      if (!r.ok) throw new Error("Render failed"); blob = await r.blob();
+    } else {
+      const q = new URLSearchParams(p);
+      const r = await API.raw("/api/qr/download?" + q.toString());
+      if (!r.ok) throw new Error("Download failed ("+r.status+")"); blob = await r.blob();
+    }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = `qr_${p.type}.${kind}`;
+    a.click(); URL.revokeObjectURL(a.href);
+    UI.toast(kind.toUpperCase()+" downloaded","success");
+  } catch(e){ UI.toast(e.message,"error"); } finally { UI.loading(false); }
+}
+
+document.querySelectorAll("#styleGrid .style-opt").forEach(o => o.addEventListener("click", () => {
+  document.querySelectorAll("#styleGrid .style-opt").forEach(x=>x.classList.remove("active"));
+  o.classList.add("active"); schedule();
+}));
+["s_fg","s_bg","s_gc","s_gradient","s_ecc","s_scale","s_border","s_img","s_logo"].forEach(id =>
+  el(id).addEventListener("input", schedule));
+el("clearLogo").addEventListener("click", () => { el("s_logo").value = ""; schedule(); });
+el("btnGen").addEventListener("click", generate);
+el("btnPng").addEventListener("click", () => download("png"));
+el("btnSvg").addEventListener("click", () => download("svg"));
+el("btnCopyImg").addEventListener("click", () => window._qrImage ? UI.copy(window._qrImage,"Image URL copied") : UI.toast("Generate first","error"));
+el("copyUrl2").addEventListener("click", () => UI.copy(el("qrImgUrl").value,"Image URL copied"));
+
+loadTypes().catch(e => UI.toast(e.message,"error"));
+</script>
+{% endblock %}

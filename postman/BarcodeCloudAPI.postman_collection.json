@@ -109,6 +109,17 @@
       ]
     },
     {
+      "name": "QR Codes",
+      "item": [
+        {"name": "Content Types", "request": {"method": "GET", "auth": {"type": "noauth"}, "url": {"raw": "{{baseUrl}}/api/qr/types", "host": ["{{baseUrl}}"], "path": ["api", "qr", "types"]}}},
+        {"name": "Generate URL", "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\n  \"type\": \"url\",\n  \"url\": \"https://dbl-digital.com\",\n  \"gradient\": \"radial\",\n  \"module_style\": \"rounded\"\n}"}, "url": {"raw": "{{baseUrl}}/api/qr", "host": ["{{baseUrl}}"], "path": ["api", "qr"]}}},
+        {"name": "Generate WiFi", "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\n  \"type\": \"wifi\",\n  \"ssid\": \"MyWiFi\",\n  \"password\": \"secret123\",\n  \"encryption\": \"WPA\"\n}"}, "url": {"raw": "{{baseUrl}}/api/qr", "host": ["{{baseUrl}}"], "path": ["api", "qr"]}}},
+        {"name": "Image (public)", "request": {"method": "GET", "auth": {"type": "noauth"}, "url": {"raw": "{{baseUrl}}/api/qr/image?type=url&url=dbl-digital.com&image_type=png", "host": ["{{baseUrl}}"], "path": ["api", "qr", "image"], "query": [{"key": "type", "value": "url"}, {"key": "url", "value": "dbl-digital.com"}, {"key": "image_type", "value": "png"}]}}},
+        {"name": "Download", "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/qr/download?type=text&text=hello&image_type=svg", "host": ["{{baseUrl}}"], "path": ["api", "qr", "download"], "query": [{"key": "type", "value": "text"}, {"key": "text", "value": "hello"}, {"key": "image_type", "value": "svg"}]}}},
+        {"name": "History", "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/qr/history/", "host": ["{{baseUrl}}"], "path": ["api", "qr", "history", ""]}}}
+      ]
+    },
+    {
       "name": "Users",
       "item": [
         {"name": "List Users", "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/users/", "host": ["{{baseUrl}}"], "path": ["api", "users", ""]}}},

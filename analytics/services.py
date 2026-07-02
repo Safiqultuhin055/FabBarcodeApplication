@@ -200,6 +200,64 @@ class AnalyticsService:
             "counts": [buckets.get(h, 0) for h in range(24)],
         }
 
+    # ---- QR analytics (over QRCodeHistory) ---------------------------------
+    def qr_summary(self) -> dict:
+        from qrcodes.models import QRCodeHistory
+        from qrcodes.payloads import resolve_qr_type
+
+        now = timezone.now()
+        start_today = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        start_month = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+
+        qs = QRCodeHistory.objects.all()
+        total = qs.count()
+        today = qs.filter(created_at__gte=start_today).count()
+        month = qs.filter(created_at__gte=start_month).count()
+        avg_ms = qs.aggregate(v=Avg("response_time_ms"))["v"] or 0
+
+        by_type = list(
+            qs.values("payload_type").annotate(count=Count("id")).order_by("-count")
+        )
+        top_type = by_type[0]["payload_type"] if by_type else None
+
+        # Roll type counts up to categories via the payload registry.
+        cats: dict[str, int] = {}
+        for row in by_type:
+            t = resolve_qr_type(row["payload_type"])
+            cat = t.category if t else "Other"
+            cats[cat] = cats.get(cat, 0) + row["count"]
+
+        return {
+            "total_qr": total,
+            "today_qr": today,
+            "monthly_qr": month,
+            "types_used": len(by_type),
+            "most_used_type": top_type,
+            "avg_response_time_ms": round(avg_ms, 1),
+            "top_types": by_type[:10],
+            "by_category": [{"category": k, "count": v} for k, v in
+                            sorted(cats.items(), key=lambda x: -x[1])],
+        }
+
+    def qr_timeseries(self, period: str = "daily") -> dict:
+        from qrcodes.models import QRCodeHistory
+
+        trunc, _ = PERIODS.get(period, PERIODS["daily"])
+        since_map = {"daily": 30, "weekly": 182, "monthly": 365, "yearly": 365 * 5}
+        since = timezone.now() - timedelta(days=since_map.get(period, 30))
+        rows = (
+            QRCodeHistory.objects.filter(created_at__gte=since)
+            .annotate(bucket=trunc("created_at"))
+            .values("bucket")
+            .annotate(total_count=Count("id"))
+            .order_by("bucket")
+        )
+        labels, totals = [], []
+        for r in rows:
+            labels.append(r["bucket"].strftime("%Y-%m-%d") if r["bucket"] else "")
+            totals.append(r["total_count"])
+        return {"period": period, "labels": labels, "total": totals}
+
     # ---- CSV export --------------------------------------------------------
     def daily_export_rows(self):
         """Yield header + one row per stored day, newest first."""

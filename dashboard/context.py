@@ -4,6 +4,10 @@ from barcodes.types import SUPPORTED_TYPES
 NAV_ITEMS = [
     {"key": "dashboard", "label": "Dashboard", "icon": "grid-1x2-fill", "url": "dashboard:home"},
     {"key": "generate", "label": "Generate Barcode", "icon": "upc-scan", "url": "dashboard:generate"},
+    {"key": "qr", "label": "QR Studio", "icon": "qr-code", "url": "dashboard:qr"},
+    {"key": "qr_playground", "label": "QR Playground", "icon": "code-square", "url": "dashboard:qr_playground"},
+    {"key": "qr_history", "label": "QR History", "icon": "clock-history", "url": "dashboard:qr_history"},
+    {"key": "qr_analytics", "label": "QR Analytics", "icon": "bar-chart-line", "url": "dashboard:qr_analytics"},
     {"key": "history", "label": "Barcode History", "icon": "clock-history", "url": "dashboard:history"},
     {"key": "analytics", "label": "Analytics", "icon": "graph-up", "url": "dashboard:analytics"},
     {"key": "playground", "label": "API Playground", "icon": "terminal", "url": "dashboard:playground"},

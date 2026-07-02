@@ -58,6 +58,7 @@ LOCAL_APPS = [
     "accounts",
     "apikeys",
     "barcodes",
+    "qrcodes",
     "analytics",
     "apilogs",
     "dashboard",

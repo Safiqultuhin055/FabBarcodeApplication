@@ -1,0 +1,74 @@
+{% extends "partials/base.html" %}
+{% block page_title %}QR History{% endblock %}
+{% block heading %}QR History{% endblock %}
+{% block crumb %}QR History{% endblock %}
+
+{% block content %}
+<div class="card-glass">
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <div class="section-title me-auto"><i class="bi bi-qr-code me-1"></i> Generated QR Codes</div>
+    <select id="filterType" class="form-select form-select-sm" style="width:auto">
+      <option value="">All types</option>
+    </select>
+    <button class="btn btn-soft btn-sm" id="reload"><i class="bi bi-arrow-clockwise"></i></button>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead><tr><th>Preview</th><th>Content</th><th>Type</th><th>User</th><th>Resp</th><th>When</th><th></th></tr></thead>
+      <tbody id="rows"><tr><td colspan="7" class="text-center py-4"><span class="spinner"></span></td></tr></tbody>
+    </table>
+  </div>
+  <nav class="d-flex justify-content-between align-items-center">
+    <span class="muted small" id="pageInfo"></span>
+    <div class="btn-group btn-group-sm">
+      <button class="btn btn-soft" id="prev">Prev</button>
+      <button class="btn btn-soft" id="next">Next</button>
+    </div>
+  </nav>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let page = 1, LABELS = {};
+
+async function loadTypes(){
+  try {
+    const d = await API.get("/api/qr/types");
+    d.types.forEach(t => LABELS[t.key] = t.label);
+    document.getElementById("filterType").innerHTML =
+      '<option value="">All types</option>' +
+      d.types.map(t => `<option value="${t.key}">${t.label}</option>`).join("");
+  } catch(e){ /* non-fatal */ }
+}
+
+function trunc(s, n){ s = s || ""; return s.length > n ? s.slice(0, n) + "…" : s; }
+
+async function load() {
+  const type = document.getElementById("filterType").value;
+  let url = `/api/qr/history/?page=${page}` + (type ? `&type=${type}` : "");
+  try {
+    const d = await API.get(url);
+    document.getElementById("rows").innerHTML = d.results.length ? d.results.map(r => `
+      <tr>
+        <td><img src="${r.image_url}" style="height:40px;width:40px;object-fit:contain;background:#fff;border-radius:6px;padding:2px" loading="lazy"></td>
+        <td class="fw-semibold" style="max-width:320px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${UI.escapeHtml(trunc(r.content, 60))}</td>
+        <td><span class="badge badge-type">${LABELS[r.payload_type] || r.payload_type}</span></td>
+        <td>${UI.escapeHtml(r.user_username || "—")}</td>
+        <td>${r.response_time_ms} ms</td>
+        <td class="muted small">${UI.timeAgo(r.created_at)}</td>
+        <td><a class="btn btn-soft btn-sm" href="${r.image_url}" target="_blank" title="Open image"><i class="bi bi-box-arrow-up-right"></i></a></td>
+      </tr>`).join("") : `<tr><td colspan="7" class="text-center py-4 muted">No QR codes yet</td></tr>`;
+    document.getElementById("pageInfo").textContent = `Page ${d.page} of ${d.pages} · ${UI.fmtNum(d.count)} total`;
+    document.getElementById("prev").disabled = !d.previous;
+    document.getElementById("next").disabled = !d.next;
+  } catch (e) { UI.toast(e.message, "error"); }
+}
+document.getElementById("filterType").addEventListener("change", () => { page = 1; load(); });
+document.getElementById("reload").addEventListener("click", load);
+document.getElementById("prev").addEventListener("click", () => { if (page>1){page--;load();} });
+document.getElementById("next").addEventListener("click", () => { page++; load(); });
+
+(async () => { await loadTypes(); load(); })();
+</script>
+{% endblock %}

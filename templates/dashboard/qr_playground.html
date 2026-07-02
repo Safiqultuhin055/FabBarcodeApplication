@@ -1,0 +1,212 @@
+{% extends "partials/base.html" %}
+{% block page_title %}QR API Playground{% endblock %}
+{% block heading %}QR API Playground{% endblock %}
+{% block crumb %}Developer Portal{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card-glass">
+      <div class="section-title mb-3"><i class="bi bi-terminal me-1"></i> Live API Tester</div>
+      <div class="row g-2">
+        <div class="col-6">
+          <label class="form-label">Content Type</label>
+          <select class="form-select" id="t_type"></select>
+        </div>
+        <div class="col-6">
+          <label class="form-label">Format</label>
+          <select class="form-select" id="s_img"><option value="png">PNG</option><option value="svg">SVG</option></select>
+        </div>
+      </div>
+      <div id="t_fields" class="mt-2"></div>
+      <div class="row g-2 mt-1">
+        <div class="col-6"><label class="form-label">Module style</label>
+          <select class="form-select" id="s_style"><option>square</option><option>rounded</option><option>dots</option><option>gapped</option><option>vbars</option><option>hbars</option></select>
+        </div>
+        <div class="col-6"><label class="form-label">Gradient</label>
+          <select class="form-select" id="s_grad"><option>none</option><option>radial</option><option>horizontal</option><option>vertical</option><option>square</option></select>
+        </div>
+      </div>
+      <div class="d-flex gap-2 mt-3">
+        <button class="btn btn-primary btn-sm" id="send"><i class="bi bi-send"></i> Send Request</button>
+        <span class="badge text-bg-secondary align-self-center" id="status"></span>
+      </div>
+      <label class="form-label mt-3">Response</label>
+      <div class="code-box" id="resp" style="min-height:120px">// response will appear here</div>
+      <div class="preview-box mt-3" id="tprev"><span class="muted">QR preview</span></div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card-glass">
+      <div class="d-flex align-items-center justify-content-between mb-2">
+        <div class="section-title"><i class="bi bi-code-slash me-1"></i> Code Generator</div>
+        <button class="btn btn-soft btn-sm" id="copyCode"><i class="bi bi-clipboard"></i> Copy</button>
+      </div>
+      <ul class="nav nav-pills nav-sm flex-wrap gap-1 mb-2" id="langTabs"></ul>
+      <div class="code-box" id="snippet" style="min-height:300px"></div>
+    </div>
+  </div>
+</div>
+
+<div class="card-glass mt-3">
+  <div class="section-title mb-2"><i class="bi bi-box-seam me-1"></i> QR JavaScript SDK</div>
+  <p class="muted small mb-2">Drop the SDK on any page; it calls your API and renders the QR automatically.</p>
+  <div class="code-box">&lt;script src="{{ request.scheme }}://{{ request.get_host }}/static/sdk/qr-sdk.js"&gt;&lt;/script&gt;
+&lt;div id="qr"&gt;&lt;/div&gt;
+&lt;script&gt;
+  QR.configure({ baseUrl: "{{ request.scheme }}://{{ request.get_host }}" });
+  QR.render({ element: "#qr", type: "url",
+              fields: { url: "https://dbl-digital.com" },
+              style: { gradient: "radial", module_style: "rounded" } });
+&lt;/script&gt;</div>
+  <a class="btn btn-soft btn-sm mt-2" href="/static/sdk/qr-sdk.js" download><i class="bi bi-download"></i> Download SDK</a>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const HOST = location.origin;
+let TYPES = [], current = null, activeLang = "cURL";
+
+function el(id){ return document.getElementById(id); }
+
+async function loadTypes(){
+  const d = await API.get("/api/qr/types");
+  TYPES = d.types;
+  el("t_type").innerHTML = TYPES.map(t => `<option value="${t.key}">${t.label}</option>`).join("");
+  el("t_type").addEventListener("change", () => selectType(el("t_type").value));
+  selectType(TYPES[0].key);
+}
+
+function selectType(key){
+  current = TYPES.find(t => t.key === key);
+  el("t_fields").innerHTML = current.fields.map(f => {
+    const id = "f_" + f.name, req = f.required ? " *" : "";
+    if (f.type === "textarea")
+      return `<div class="mb-2"><label class="form-label">${f.label}${req}</label><textarea class="form-control" id="${id}"></textarea></div>`;
+    if (f.type === "select")
+      return `<div class="mb-2"><label class="form-label">${f.label}${req}</label><select class="form-select" id="${id}">${(f.options||[]).map(o=>`<option>${o}</option>`).join("")}</select></div>`;
+    if (f.type === "checkbox")
+      return `<div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" id="${id}"><label class="form-check-label small" for="${id}">${f.label}</label></div>`;
+    return `<div class="mb-2"><label class="form-label">${f.label}${req}</label><input class="form-control" id="${id}" placeholder="${f.placeholder||''}"></div>`;
+  }).join("");
+  seed(key);
+  el("t_fields").querySelectorAll("input,textarea,select").forEach(i => i.addEventListener("input", renderSnippet));
+  renderSnippet();
+}
+
+function seed(key){
+  const s = { url:{url:"https://dbl-digital.com"}, text:{text:"Hello Barcode Cloud"},
+    wifi:{ssid:"MyWiFi",password:"secret123"}, email:{to:"hello@dbl-digital.com"},
+    phone:{phone:"+8801700000000"}, geo:{lat:"23.8103",lng:"90.4125"},
+    vcard:{first_name:"John",last_name:"Doe"} }[key];
+  if (s) for (const k in s){ const e = el("f_"+k); if (e) e.value = s[k]; }
+}
+
+function payload(){
+  const p = { type: current.key, module_style: el("s_style").value,
+    gradient: el("s_grad").value, image_type: el("s_img").value };
+  current.fields.forEach(f => {
+    const e = el("f_"+f.name); if (!e) return;
+    const v = f.type === "checkbox" ? (e.checked ? "true" : "") : e.value;
+    if (v) p[f.name] = v;
+  });
+  return p;
+}
+
+const LANGS = {
+  "cURL": p => `curl -X POST "${HOST}/api/qr" \\
+  -H "X-API-Key: YOUR_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '${JSON.stringify(p)}'`,
+  "JavaScript": p => `fetch("${HOST}/api/qr", {
+  method: "POST",
+  headers: { "X-API-Key": "YOUR_API_KEY", "Content-Type": "application/json" },
+  body: JSON.stringify(${JSON.stringify(p, null, 2)})
+})
+  .then(r => r.json())
+  .then(d => { document.getElementById("qr").src = d.image; });`,
+  "SDK": p => {
+    const { type, module_style, gradient, image_type, ...fields } = p;
+    return `QR.configure({ baseUrl: "${HOST}" });
+QR.render({
+  element: "#qr", type: "${type}",
+  fields: ${JSON.stringify(fields)},
+  style: { module_style: "${module_style}", gradient: "${gradient}" }
+});`;
+  },
+  "Python": p => `import requests
+r = requests.post("${HOST}/api/qr",
+    json=${JSON.stringify(p)},
+    headers={"X-API-Key": "YOUR_API_KEY"})
+print(r.json()["image"])`,
+  "PHP": p => `<?php
+$ch = curl_init("${HOST}/api/qr");
+curl_setopt_array($ch, [
+  CURLOPT_RETURNTRANSFER => true,
+  CURLOPT_POST => true,
+  CURLOPT_HTTPHEADER => ["X-API-Key: YOUR_API_KEY", "Content-Type: application/json"],
+  CURLOPT_POSTFIELDS => '${JSON.stringify(p)}',
+]);
+$data = json_decode(curl_exec($ch), true);
+echo $data["image"];`,
+  "C# / ASP.NET": p => `using var http = new HttpClient();
+http.DefaultRequestHeaders.Add("X-API-Key", "YOUR_API_KEY");
+var body = new StringContent(
+    @"${JSON.stringify(p)}", System.Text.Encoding.UTF8, "application/json");
+var res = await http.PostAsync("${HOST}/api/qr", body);
+Console.WriteLine(await res.Content.ReadAsStringAsync());`,
+  "Oracle APEX": p => `-- PL/SQL (APEX_WEB_SERVICE)
+DECLARE
+  l_response CLOB;
+BEGIN
+  apex_web_service.g_request_headers(1).name  := 'X-API-Key';
+  apex_web_service.g_request_headers(1).value := 'YOUR_API_KEY';
+  apex_web_service.g_request_headers(2).name  := 'Content-Type';
+  apex_web_service.g_request_headers(2).value := 'application/json';
+  l_response := apex_web_service.make_rest_request(
+    p_url => '${HOST}/api/qr',
+    p_http_method => 'POST',
+    p_body => '${JSON.stringify(p)}');
+  htp.p(l_response);
+END;`,
+  "React": p => `import { useEffect, useState } from "react";
+export default function QRCode() {
+  const [src, setSrc] = useState("");
+  useEffect(() => {
+    fetch("${HOST}/api/qr", {
+      method: "POST",
+      headers: { "X-API-Key": "YOUR_API_KEY", "Content-Type": "application/json" },
+      body: JSON.stringify(${JSON.stringify(p)})
+    }).then(r => r.json()).then(d => setSrc(d.image));
+  }, []);
+  return <img src={src} alt="qr" />;
+}`,
+};
+
+function renderTabs(){
+  el("langTabs").innerHTML = Object.keys(LANGS).map(l =>
+    `<li><button class="btn btn-soft btn-sm ${l===activeLang?'active':''}" data-l="${l}">${l}</button></li>`).join("");
+  document.querySelectorAll("#langTabs button").forEach(b =>
+    b.addEventListener("click", () => { activeLang = b.dataset.l; renderTabs(); renderSnippet(); }));
+}
+function renderSnippet(){ if (current) el("snippet").textContent = LANGS[activeLang](payload()); }
+
+async function send(){
+  el("status").textContent = "…";
+  try {
+    const data = await API.post("/api/qr", payload());
+    el("status").textContent = "200 OK";
+    el("resp").textContent = JSON.stringify(data, null, 2);
+    if (data.image) el("tprev").innerHTML = `<img src="${data.image}" style="max-width:100%">`;
+  } catch(e){ el("status").textContent = "ERR"; el("resp").textContent = e.message; }
+}
+
+["s_style","s_grad","s_img"].forEach(id => el(id).addEventListener("input", renderSnippet));
+el("send").addEventListener("click", send);
+el("copyCode").addEventListener("click", () => UI.copy(el("snippet").textContent, "Snippet copied"));
+
+(async () => { await loadTypes(); renderTabs(); renderSnippet(); send(); })().catch(e => UI.toast(e.message,"error"));
+</script>
+{% endblock %}

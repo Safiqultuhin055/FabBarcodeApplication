@@ -1,0 +1,44 @@
+# ============================================================
+# Barcode Cloud API — DOCKER HOST / SERVER deployment
+#   Connects to an EXTERNAL SQL Server (no local db container).
+#
+#   Usage on the server:
+#     cp .env.server.example .env.server   # then edit if needed
+#     docker compose -f docker-compose.server.yml --env-file .env.server up --build -d
+#
+#   API:     http://<host>:8000
+#   Swagger: http://<host>:8000/api/docs/
+#
+# Local dev keeps using docker-compose.yml (bundled SQL Server).
+# ============================================================
+services:
+  web:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: barcode_api
+    environment:
+      DJANGO_SETTINGS_MODULE: barcode_cloud.settings.prod
+      SECRET_KEY: "${SECRET_KEY:-change-me-in-production}"
+      DEBUG: "False"
+      ALLOWED_HOSTS: "${ALLOWED_HOSTS:-localhost,127.0.0.1,web}"
+      CSRF_TRUSTED_ORIGINS: "${CSRF_TRUSTED_ORIGINS:-http://localhost:8000,http://127.0.0.1:8000}"
+      CORS_ALLOWED_ORIGINS: "${CORS_ALLOWED_ORIGINS:-*}"
+      SECURE_SSL_REDIRECT: "False"
+
+      # --- External SQL Server (server = 192.168.153.248) ---
+      DB_ENGINE: "mssql"
+      DB_NAME: "${DB_NAME:-BarcodeAPI}"          # our own DB, NOT EasyHishabIMDB
+      DB_HOST: "${DB_HOST:-192.168.153.248}"
+      DB_PORT: "${DB_PORT:-1433}"
+      DB_USER: "${DB_USER:-sa}"
+      DB_PASSWORD: "${DB_PASSWORD}"
+      DB_TRUSTED_CONNECTION: "no"
+      DB_DRIVER: "${DB_DRIVER:-ODBC Driver 18 for SQL Server}"
+      DB_AUTO_CREATE: "${DB_AUTO_CREATE:-True}"
+
+      SEED_ON_START: "${SEED_ON_START:-true}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-Admin@12345}"
+    ports:
+      - "8000:8000"
+    restart: unless-stopped

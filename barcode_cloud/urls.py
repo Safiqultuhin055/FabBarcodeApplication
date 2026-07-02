@@ -19,6 +19,7 @@ from drf_spectacular.views import (
 api_patterns = [
     path("", include("core.urls")),        # health & monitoring
     path("", include("barcodes.urls")),     # /api/barcode, /api/barcode/types
+    path("", include("qrcodes.urls")),       # /api/qr, /api/qr/image, /api/qr/types
     path("auth/", include("accounts.urls")),
     path("users/", include("accounts.user_urls")),
     path("apikeys/", include("apikeys.urls")),

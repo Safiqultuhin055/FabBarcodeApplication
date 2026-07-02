@@ -4,6 +4,8 @@ from .views import (
     BreakdownView,
     ExportView,
     HourlyView,
+    QRSummaryView,
+    QRTimeseriesView,
     SummaryView,
     TimeseriesView,
 )
@@ -14,4 +16,6 @@ urlpatterns = [
     path("timeseries", TimeseriesView.as_view(), name="analytics-timeseries"),
     path("hourly", HourlyView.as_view(), name="analytics-hourly"),
     path("export", ExportView.as_view(), name="analytics-export"),
+    path("qr/summary", QRSummaryView.as_view(), name="analytics-qr-summary"),
+    path("qr/timeseries", QRTimeseriesView.as_view(), name="analytics-qr-timeseries"),
 ]

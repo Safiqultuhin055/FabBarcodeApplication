@@ -4,79 +4,118 @@
 {% block crumb %}Generate{% endblock %}
 
 {% block content %}
+<style>
+  .bc-hero{position:relative;overflow:hidden;border-radius:20px;padding:22px 26px;margin-bottom:16px;color:#fff;
+    background:linear-gradient(120deg,#0f172a,#2563eb 60%,#7c3aed);box-shadow:var(--bc-shadow);}
+  .bc-hero::after{content:"";position:absolute;right:-30px;top:-40px;width:190px;height:190px;border-radius:50%;background:rgba(255,255,255,.10);}
+  .bc-hero h2{font-weight:800;letter-spacing:-.5px;margin:0 0 3px;font-size:1.4rem;}
+  .bc-hero p{margin:0;opacity:.9;font-size:.88rem;}
+
+  .sym-search{display:flex;align-items:center;gap:9px;background:var(--bc-surface-2);border:1px solid var(--bc-border);
+    border-radius:11px;padding:8px 12px;margin-bottom:10px;}
+  .sym-search input{flex:1;border:0;outline:0;background:transparent;color:var(--bc-text);font-size:.86rem;}
+  .sym-list{max-height:62vh;overflow-y:auto;padding-right:4px;}
+  .sym-cat{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;color:var(--bc-muted);font-weight:700;margin:12px 4px 6px;}
+  .sym-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-radius:10px;cursor:pointer;
+    border:1px solid transparent;color:var(--bc-text);font-size:.88rem;font-weight:500;}
+  .sym-item:hover{background:var(--bc-surface-2);}
+  .sym-item.active{background:linear-gradient(90deg,rgba(37,99,235,.16),rgba(124,58,237,.10));
+    border-color:var(--bc-primary);color:var(--bc-text);box-shadow:inset 3px 0 0 var(--bc-primary);font-weight:700;}
+  .sym-item .tag{font-size:.64rem;color:var(--bc-muted);background:var(--bc-surface-2);padding:2px 7px;border-radius:6px;}
+  .sym-item.active .tag{background:rgba(37,99,235,.18);color:var(--bc-primary);}
+
+  .gen-stage{background:conic-gradient(from 45deg,#f8fafc,#eef2ff,#f8fafc);border-radius:18px;padding:24px;
+    display:grid;place-items:center;min-height:240px;border:1px solid var(--bc-border);}
+  [data-theme="dark"] .gen-stage{background:radial-gradient(120% 120% at 50% 0%,#1b2540,#0c1322 72%);border-color:#273350;}
+  .gen-card-img{background:#fff;border-radius:14px;padding:16px;box-shadow:0 12px 40px rgba(16,24,40,.18);max-width:100%;}
+  .gen-card-img img{display:block;max-width:100%;image-rendering:crisp-edges;}
+  .preview-wrap{position:sticky;top:80px;}
+  .swatch{width:100%;height:40px;padding:3px;border-radius:10px;border:1px solid var(--bc-border);background:var(--bc-surface-2);cursor:pointer;}
+</style>
+
+<div class="bc-hero">
+  <h2><i class="bi bi-upc-scan me-2"></i>Barcode Generator</h2>
+  <p>14 symbologies · rendered by our own native engine · PNG / SVG / GIF / JPG · fully styleable.</p>
+</div>
+
 <div class="row g-3">
-  <div class="col-lg-5">
+  <!-- Symbology picker -->
+  <div class="col-lg-3">
     <div class="card-glass">
-      <div class="section-title mb-3"><i class="bi bi-sliders me-1"></i> Options</div>
-      <form id="genForm">
-        <div class="mb-3">
-          <label class="form-label">Barcode Number / Data</label>
-          <input class="form-control" id="f_code" value="0102202600001" required>
-        </div>
-        <div class="row g-2">
-          <div class="col-7 mb-2">
-            <label class="form-label">Barcode Type</label>
-            <select class="form-select" id="f_type">
-              {% for t in SUPPORTED_TYPES %}
-                <option value="{{ t.key }}" {% if t.key == 'Code128' %}selected{% endif %}>{{ t.label }} ({{ t.category }})</option>
-              {% endfor %}
-            </select>
-          </div>
-          <div class="col-5 mb-2">
-            <label class="form-label">Image Type</label>
-            <select class="form-select" id="f_image_type">
-              <option value="png">PNG</option><option value="svg">SVG</option>
-              <option value="gif">GIF</option><option value="jpg">JPG</option>
-            </select>
-          </div>
-        </div>
-        <div class="row g-2">
-          <div class="col-4 mb-2"><label class="form-label">Width</label><input type="number" class="form-control" id="f_width" value="300"></div>
-          <div class="col-4 mb-2"><label class="form-label">Height</label><input type="number" class="form-control" id="f_height" value="100"></div>
-          <div class="col-4 mb-2"><label class="form-label">Scale</label><input type="number" class="form-control" id="f_scale" value="2" min="1" max="12"></div>
-        </div>
-        <div class="row g-2">
-          <div class="col-4 mb-2">
-            <label class="form-label">Rotation</label>
-            <select class="form-select" id="f_rotation"><option>0</option><option>90</option><option>180</option><option>270</option></select>
-          </div>
-          <div class="col-4 mb-2"><label class="form-label">Margin</label><input type="number" class="form-control" id="f_margin" value="0"></div>
-          <div class="col-4 mb-2"><label class="form-label">Font Size</label><input type="number" class="form-control" id="f_font" value="10"></div>
-        </div>
-        <div class="row g-2 align-items-end">
-          <div class="col-4 mb-2"><label class="form-label">Foreground</label><input type="color" class="form-control form-control-color w-100" id="f_fg" value="#000000"></div>
-          <div class="col-4 mb-2"><label class="form-label">Background</label><input type="color" class="form-control form-control-color w-100" id="f_bg" value="#ffffff"></div>
-          <div class="col-4 mb-2">
-            <div class="form-check form-switch mt-2"><input class="form-check-input" type="checkbox" id="f_showtext" checked><label class="form-check-label small" for="f_showtext">Show Text</label></div>
-          </div>
-        </div>
-        <button class="btn btn-primary w-100 mt-2" type="submit"><i class="bi bi-play-fill"></i> Generate Barcode</button>
-      </form>
+      <div class="section-title mb-2"><i class="bi bi-list-ul me-1"></i> Symbologies</div>
+      <div class="sym-search"><i class="bi bi-search"></i><input id="symSearch" placeholder="Search type…"></div>
+      <div class="sym-list" id="symList"><span class="spinner"></span></div>
     </div>
   </div>
 
-  <div class="col-lg-7">
+  <!-- Data + options -->
+  <div class="col-lg-5">
     <div class="card-glass mb-3">
-      <div class="section-title mb-3"><i class="bi bi-eye me-1"></i> Preview</div>
-      <div class="preview-box" id="preview"><span class="muted">Barcode preview will appear here</span></div>
-      <div class="d-flex flex-wrap gap-2 mt-3">
-        <button class="btn btn-soft btn-sm" id="btnPng"><i class="bi bi-download"></i> Download PNG</button>
-        <button class="btn btn-soft btn-sm" id="btnSvg"><i class="bi bi-download"></i> Download SVG</button>
-        <button class="btn btn-soft btn-sm" id="btnCopyImg"><i class="bi bi-clipboard"></i> Copy Image URL</button>
-        <button class="btn btn-soft btn-sm" id="btnCopyApi"><i class="bi bi-clipboard-data"></i> Copy API URL</button>
+      <div class="d-flex align-items-center justify-content-between mb-2">
+        <div class="section-title"><i class="bi bi-input-cursor-text me-1"></i> <span id="typeTitle">Code 128</span></div>
+        <span class="badge badge-type" id="typeCat">1D Linear</span>
       </div>
+      <label class="form-label">Data</label>
+      <textarea class="form-control" id="f_code" rows="3" style="resize:vertical">0102202600001</textarea>
+      <div class="muted small mt-1" id="sampleHint"></div>
     </div>
+
     <div class="card-glass">
-      <div class="section-title mb-2">Result</div>
-      <label class="form-label">Image URL</label>
-      <div class="input-group input-group-sm mb-2">
-        <input class="form-control" id="imgUrl" readonly>
-        <button class="btn btn-soft" id="copyImg2"><i class="bi bi-clipboard"></i></button>
+      <div class="section-title mb-3"><i class="bi bi-sliders me-1"></i> Options</div>
+      <div class="row g-2">
+        <div class="col-6">
+          <label class="form-label">Image Type</label>
+          <select class="form-select" id="f_image_type">
+            <option value="png">PNG</option><option value="svg">SVG</option>
+            <option value="gif">GIF</option><option value="jpg">JPG</option>
+          </select>
+        </div>
+        <div class="col-6">
+          <label class="form-label">Rotation</label>
+          <select class="form-select" id="f_rotation"><option>0</option><option>90</option><option>180</option><option>270</option></select>
+        </div>
       </div>
-      <label class="form-label">API URL</label>
-      <div class="input-group input-group-sm">
-        <input class="form-control" id="apiUrl" readonly>
-        <button class="btn btn-soft" id="copyApi2"><i class="bi bi-clipboard"></i></button>
+      <div class="row g-2 mt-1">
+        <div class="col-4"><label class="form-label">Scale</label><input type="number" class="form-control" id="f_scale" value="2" min="1" max="12"></div>
+        <div class="col-4"><label class="form-label">Height</label><input type="number" class="form-control" id="f_height" value="100"></div>
+        <div class="col-4"><label class="form-label">Quiet zone</label><input type="number" class="form-control" id="f_margin" value="0" min="0" max="200"></div>
+      </div>
+      <div class="row g-2 mt-1 align-items-end">
+        <div class="col-4"><label class="form-label">Foreground</label><input type="color" class="swatch" id="f_fg" value="#000000"></div>
+        <div class="col-4"><label class="form-label">Background</label><input type="color" class="swatch" id="f_bg" value="#ffffff"></div>
+        <div class="col-4"><label class="form-label">Font size</label><input type="number" class="form-control" id="f_font" value="10" min="4" max="72"></div>
+      </div>
+      <div class="form-check form-switch mt-3"><input class="form-check-input" type="checkbox" id="f_showtext" checked><label class="form-check-label small" for="f_showtext">Show human-readable text</label></div>
+      <input type="hidden" id="f_width" value="300">
+    </div>
+  </div>
+
+  <!-- Preview -->
+  <div class="col-lg-4">
+    <div class="preview-wrap">
+      <div class="card-glass mb-3">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+          <div class="section-title"><i class="bi bi-eye me-1"></i> Live Preview</div>
+          <span class="muted small" id="genStatus"></span>
+        </div>
+        <div class="gen-stage"><div class="gen-card-img" id="preview"><span class="muted">preview</span></div></div>
+        <div class="d-flex flex-wrap gap-2 mt-3">
+          <button class="btn btn-primary btn-sm" id="btnGen"><i class="bi bi-magic"></i> Generate</button>
+          <button class="btn btn-soft btn-sm" id="btnPng"><i class="bi bi-download"></i> PNG</button>
+          <button class="btn btn-soft btn-sm" id="btnSvg"><i class="bi bi-download"></i> SVG</button>
+        </div>
+      </div>
+      <div class="card-glass">
+        <label class="form-label">Image URL <span class="muted">(public)</span></label>
+        <div class="input-group input-group-sm mb-2">
+          <input class="form-control" id="imgUrl" readonly>
+          <button class="btn btn-soft" id="copyImg"><i class="bi bi-clipboard"></i></button>
+        </div>
+        <label class="form-label">API URL</label>
+        <div class="input-group input-group-sm">
+          <input class="form-control" id="apiUrl" readonly>
+          <button class="btn btn-soft" id="copyApi"><i class="bi bi-clipboard"></i></button>
+        </div>
       </div>
     </div>
   </div>
@@ -85,73 +124,106 @@
 
 {% block extra_js %}
 <script>
-let lastImage = "", lastApi = "";
+const HOST = location.origin;
+let TYPES = [], current = null, debounceId = null;
+function el(id){ return document.getElementById(id); }
 
-function payload() {
-  return {
-    code: document.getElementById("f_code").value,
-    type: document.getElementById("f_type").value,
-    width: +document.getElementById("f_width").value,
-    height: +document.getElementById("f_height").value,
-    scale: +document.getElementById("f_scale").value,
-    rotation: +document.getElementById("f_rotation").value,
-    margin: +document.getElementById("f_margin").value,
-    font_size: +document.getElementById("f_font").value,
-    fg_color: document.getElementById("f_fg").value.replace("#",""),
-    bg_color: document.getElementById("f_bg").value.replace("#",""),
-    show_text: document.getElementById("f_showtext").checked,
-    image_type: document.getElementById("f_image_type").value,
-  };
+async function loadTypes(){
+  const d = await API.get("/api/barcode/types");
+  TYPES = d.types;
+  renderList("");
+  el("symSearch").addEventListener("input", e => renderList(e.target.value));
+  selectType("Code128");
 }
 
-function apiUrlFor(p) {
-  const q = new URLSearchParams({ code: p.code, type: p.type, scale: p.scale, rotation: p.rotation,
-    fg_color: p.fg_color, bg_color: p.bg_color, show_text: p.show_text, image_type: p.image_type });
-  return location.origin + "/api/barcode?" + q.toString();
+function renderList(q){
+  q = (q||"").toLowerCase().trim();
+  const list = TYPES.filter(t => !q || t.label.toLowerCase().includes(q) || t.key.toLowerCase().includes(q));
+  const cats = {};
+  list.forEach(t => (cats[t.category] = cats[t.category] || []).push(t));
+  let html = "";
+  Object.keys(cats).forEach(cat => {
+    html += `<div class="sym-cat">${cat}</div>`;
+    html += cats[cat].map(t =>
+      `<div class="sym-item ${current&&current.key===t.key?'active':''}" data-k="${t.key}">
+         <span>${t.label}</span><span class="tag">${t.key}</span></div>`).join("");
+  });
+  el("symList").innerHTML = html || `<div class="muted p-2">No match.</div>`;
+  el("symList").querySelectorAll(".sym-item").forEach(i => i.addEventListener("click", () => selectType(i.dataset.k)));
 }
 
-async function generate(e) {
-  if (e) e.preventDefault();
-  const p = payload();
+function selectType(key){
+  const prev = current;
+  current = TYPES.find(t => t.key === key);
+  el("symList").querySelectorAll(".sym-item").forEach(i => i.classList.toggle("active", i.dataset.k === key));
+  el("typeTitle").textContent = current.label;
+  el("typeCat").textContent = current.category;
+  el("sampleHint").innerHTML = `Sample: <code>${current.sample}</code>`;
+  // Load the sample when switching type (or when field empty).
+  if (!prev || !el("f_code").value.trim() || (prev && el("f_code").value === prev.sample)) {
+    el("f_code").value = current.sample;
+  }
+  schedule();
+}
+
+function params(){
+  return { code: el("f_code").value, type: current.key,
+    width: +el("f_width").value, height: +el("f_height").value, scale: +el("f_scale").value,
+    rotation: +el("f_rotation").value, margin: +el("f_margin").value, font_size: +el("f_font").value,
+    fg_color: el("f_fg").value.replace("#",""), bg_color: el("f_bg").value.replace("#",""),
+    show_text: el("f_showtext").checked, image_type: el("f_image_type").value };
+}
+function qs(p){ return new URLSearchParams(p).toString(); }
+function imageURL(p){ return HOST + "/api/barcode/image?" + qs(p); }
+function apiURL(p){ return HOST + "/api/barcode?" + qs(p); }
+
+function schedule(){ clearTimeout(debounceId); debounceId = setTimeout(preview, 300); }
+
+function preview(){
+  if (!current || !el("f_code").value.trim()){ el("genStatus").textContent = "Enter data"; return; }
+  const p = params();
+  const img = imageURL(p);
+  el("preview").innerHTML = `<img src="${img}" alt="barcode" onerror="document.getElementById('genStatus').textContent='Invalid data for '+'${current.key}'">`;
+  el("imgUrl").value = img;
+  el("apiUrl").value = apiURL(p);
+  el("genStatus").textContent = "Ready · " + current.label;
+}
+
+async function generate(){
+  const p = params();
   UI.loading(true);
   try {
-    const data = await API.post("/api/barcode", p);
-    lastImage = data.image; lastApi = apiUrlFor(p);
-    document.getElementById("preview").innerHTML = `<img src="${data.image}" alt="barcode" style="max-width:100%">`;
-    document.getElementById("imgUrl").value = data.image;
-    document.getElementById("apiUrl").value = lastApi;
-    UI.toast("Barcode generated", "success");
-  } catch (err) { UI.toast(err.message, "error"); }
-  finally { UI.loading(false); }
+    const data = await API.post("/api/barcode", p);   // persists history + returns our image URL
+    el("imgUrl").value = data.image;
+    el("apiUrl").value = apiURL(p);
+    el("preview").innerHTML = `<img src="${data.image}" alt="barcode">`;
+    UI.toast("Barcode generated & saved", "success");
+  } catch(e){ UI.toast(e.message, "error"); } finally { UI.loading(false); }
 }
 
-async function download(kind) {
-  const p = payload(); p.image_type = kind;
-  const q = new URLSearchParams({ code: p.code, type: p.type, scale: p.scale, rotation: p.rotation,
-    margin: p.margin, fg_color: p.fg_color, bg_color: p.bg_color, font_size: p.font_size,
-    show_text: p.show_text, image_type: kind, width: p.width, height: p.height });
+async function download(kind){
+  const p = params(); p.image_type = kind;
   UI.loading(true);
   try {
-    const res = await API.raw("/api/barcode/download?" + q.toString());
-    if (!res.ok) throw new Error("Download failed (" + res.status + ")");
+    const res = await API.raw("/api/barcode/download?" + qs(p));
+    if (!res.ok) throw new Error("Download failed ("+res.status+")");
     const blob = await res.blob();
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `${p.type}_${p.code}.${kind}`.replace(/[^\w.\-]/g,"_");
+    a.download = `${current.key}_${p.code}.${kind}`.replace(/[^\w.\-]/g,"_");
     a.click(); URL.revokeObjectURL(a.href);
-    UI.toast(kind.toUpperCase() + " downloaded", "success");
-  } catch (err) { UI.toast(err.message, "error"); }
-  finally { UI.loading(false); }
+    UI.toast(kind.toUpperCase()+" downloaded","success");
+  } catch(e){ UI.toast(e.message,"error"); } finally { UI.loading(false); }
 }
 
-document.getElementById("genForm").addEventListener("submit", generate);
-document.getElementById("btnPng").addEventListener("click", () => download("png"));
-document.getElementById("btnSvg").addEventListener("click", () => download("svg"));
-document.getElementById("btnCopyImg").addEventListener("click", () => lastImage ? UI.copy(lastImage,"Image URL copied") : UI.toast("Generate first","error"));
-document.getElementById("btnCopyApi").addEventListener("click", () => lastApi ? UI.copy(lastApi,"API URL copied") : UI.toast("Generate first","error"));
-document.getElementById("copyImg2").addEventListener("click", () => UI.copy(document.getElementById("imgUrl").value,"Image URL copied"));
-document.getElementById("copyApi2").addEventListener("click", () => UI.copy(document.getElementById("apiUrl").value,"API URL copied"));
+["f_code","f_scale","f_height","f_margin","f_font","f_fg","f_bg","f_rotation","f_image_type","f_showtext"]
+  .forEach(id => el(id).addEventListener("input", schedule));
+el("btnGen").addEventListener("click", generate);
+el("btnPng").addEventListener("click", () => download("png"));
+el("btnSvg").addEventListener("click", () => download("svg"));
+el("copyImg").addEventListener("click", () => UI.copy(el("imgUrl").value, "Image URL copied"));
+el("copyApi").addEventListener("click", () => UI.copy(el("apiUrl").value, "API URL copied"));
 
-generate();
+loadTypes().catch(e => UI.toast(e.message,"error"));
 </script>
 {% endblock %}

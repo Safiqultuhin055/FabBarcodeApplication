@@ -1,0 +1,118 @@
+==========================================================
+PROJECT GOAL — QR Code Studio (Barcode Cloud API module)
+==========================================================
+Author target: ai@dbl-digital.com
+Created: 2026-07-01
+Parent: goal.txt (Barcode Cloud API, Django + DRF, own native engine)
+
+Stack: same as parent. Native, in-process rendering — NO external
+service. Aligns 1:1 with the existing barcode module patterns
+(models -> repositories/payloads -> engine -> services -> serializers
+-> views/urls) and the dashboard look & feel.
+
+----------------------------------------------------------
+1. MISSION
+----------------------------------------------------------
+Add a first-class, ADVANCED "QR Code Studio" to the platform. Unlike a
+plain barcode value, a QR encodes a TYPED payload (URL, WiFi, contact,
+etc.) AND supports rich styling (colors, gradients, module shapes,
+center logo, error-correction). Generated in our own Python engine and
+served from our own server (/api/qr/image), exactly like /api/barcode.
+
+Commercial quality. No placeholders. Every option functional end-to-end.
+
+----------------------------------------------------------
+2. ENGINE (qrcodes/engine.py)
+----------------------------------------------------------
+Libraries (already vendored): qrcode (+Pillow styled), segno.
+- Raster (PNG/GIF/JPG): qrcode StyledPilImage
+    module drawers: square | rounded | dots | gapped | vbars | hbars
+    color masks   : solid | radial | horizontal | vertical | square
+    center logo   : embeded_image (auto-forces ECC=H)
+- Vector (SVG): plain colored QR (segno) — style/logo apply to raster.
+- Error correction: L / M / Q / H (auto H when a logo is embedded).
+- scale (box size), border (quiet zone), fg/bg color, gradient colors.
+- Safety caps on size and payload length.
+
+----------------------------------------------------------
+3. CONTENT TYPES (qrcodes/payloads.py)  — the "famous" set
+----------------------------------------------------------
+Each type = {key, label, icon, fields[]} and a builder -> QR string.
+ 1  url        Website / link              -> https://...
+ 2  text       Plain text                  -> raw
+ 3  email       Email                       -> mailto:to?subject=&body=
+ 4  phone       Phone call                  -> tel:+...
+ 5  sms         SMS                         -> SMSTO:number:message
+ 6  whatsapp    WhatsApp                    -> https://wa.me/NUMBER?text=
+ 7  wifi        Wi-Fi join                  -> WIFI:T:WPA;S:ssid;P:pass;H:hidden;;
+ 8  vcard       Contact card (vCard 3.0)    -> BEGIN:VCARD ... END:VCARD
+ 9  geo         Map location                -> geo:lat,lng
+10  event       Calendar event (VEVENT)     -> BEGIN:VEVENT ... END:VEVENT
+Field-level validation per type in the serializer (e.g. url format,
+lat/lng ranges, required WiFi ssid).
+
+----------------------------------------------------------
+4. API SURFACE  (/api/qr/…)
+----------------------------------------------------------
+POST /api/qr                 -> build+encode, returns JSON:
+    { success, type, content (encoded string), provider:"Barcode Cloud",
+      image (our /api/qr/image URL), options, response_time_ms }
+GET  /api/qr/image?...        -> public image bytes (png/svg/…); no logo
+POST /api/qr/render           -> multipart; optional logo upload; returns
+                                 image bytes directly (used when a logo is set)
+GET  /api/qr/types            -> content types + their field specs (public)
+GET  /api/qr/download         -> image as file download
+CRUD /api/qr/history          -> per-user history (admins see all)
+
+Auth: generate/history require JWT or API key; /image + /types public
+(shareable), rate-limited. Logging via existing middleware (analytics).
+
+----------------------------------------------------------
+5. DATA (qrcodes/models.py)
+----------------------------------------------------------
+QRCodeHistory: payload_type, content (encoded), input (json of fields),
+options (json), image_url, user FK, api_key FK, client_ip, success,
+response_time_ms, created_at.  db_table = qr_history.
+
+----------------------------------------------------------
+6. DASHBOARD — "QR Studio" page
+----------------------------------------------------------
+New nav item (icon qr-code). Route /qr/. Template templates/dashboard/qr.html.
+Left  : content-type chips -> dynamic field form (fields swap per type).
+        Styling panel: ECC, scale, quiet zone, fg/bg, module style,
+        gradient (2 colors), logo upload, image type.
+Right : LIVE preview (debounced), download PNG/SVG, copy image URL,
+        copy API URL. Matches existing glass/dark-light theme.
+
+----------------------------------------------------------
+7. SECURITY / QUALITY
+----------------------------------------------------------
+Payload sanitised & length-capped. Logo: image-type + size validated,
+re-encoded via Pillow (never trusted raw). ORM, role checks, throttling,
+audit logs reuse the platform's cross-cutting layers.
+
+----------------------------------------------------------
+8. DELIVERABLES
+----------------------------------------------------------
+1 qrcodes Django app (full layer stack)   2 native engine + payloads
+3 REST endpoints + OpenAPI (drf-spectacular)  4 QR Studio dashboard page
+5 history model + migration + admin        6 unit + integration tests
+7 Postman entries                          8 docs (API.md) + this goal
+
+----------------------------------------------------------
+9. BUILD ORDER (step by step)
+----------------------------------------------------------
+Q0  This goal file (QRCODE.txt)
+Q1  Scaffold qrcodes app, register in settings
+Q2  payloads.py — 10 content builders + field specs
+Q3  engine.py — styled raster + svg + logo
+Q4  models.py + migration + admin
+Q5  serializers.py (per-type validation + styling)
+Q6  services.py (build -> render -> history + image URL)
+Q7  views.py + urls.py, wire into /api/qr, OpenAPI tags
+Q8  Dashboard: nav item + /qr page + JS live studio
+Q9  Tests (all types render, image endpoint, logo, history)
+Q10 Postman + API.md, migrate, full suite, live verify
+
+Definition of done per step: runs, no placeholders, wired end-to-end.
+==========================================================
